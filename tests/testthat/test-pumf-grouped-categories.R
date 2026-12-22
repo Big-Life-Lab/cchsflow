@@ -101,3 +101,37 @@ test_that("DHHGAGE_cat5 still maps the 16-group ages of 2005 to 2018", {
   expect_equal(recode_grouped("DHHGAGE", 1:16, "cchs2017_2018_p",
                               "DHHGAGE_cat5"), expected)
 })
+
+# --- One set of age groups per variable ---------------------------------------
+
+test_that("DHHGAGE_cat5 has one set of age groups in every cycle", {
+  expect_false(any(c("cchs2019_2020_p", "cchs2022_p", "cchs2023_p") %in%
+                     databases_for("DHHGAGE_cat5")))
+  rows <- variable_details[variable_details$variable == "DHHGAGE_cat5" &
+                             variable_details$recEnd %in% 1:5, ]
+  labels <- tapply(rows$catLabelLong, rows$recEnd, function(x) length(unique(x)))
+  expect_true(all(labels == 1))
+})
+
+test_that("DHHGAGE_cat5_2005plus collapses the 16-group ages of 2005 to 2018", {
+  # 1 = 12-17, 2 = 18-34, 3 = 35-49, 4 = 50-64, 5 = 65+
+  expected <- as.character(rep(1:5, times = c(2, 4, 3, 3, 4)))
+  expect_equal(recode_grouped("DHHEGAGE", 1:16, "cchs2005_p",
+                              "DHHGAGE_cat5_2005plus"), expected)
+  expect_equal(recode_grouped("DHHGAGE", c(1:16, 96, 97, 99), "cchs2017_2018_p",
+                              "DHHGAGE_cat5_2005plus"),
+               c(expected, "NA(a)", "NA(b)", "NA(b)"))
+})
+
+test_that("DHHGAGE_cat5_2005plus keeps the five groups of the 2019+ sources", {
+  for (db in c("cchs2019_2020_p", "cchs2022_p", "cchs2023_p")) {
+    expect_equal(recode_grouped("DHHGAGE", c(1:5, 96, 99), db,
+                                "DHHGAGE_cat5_2005plus"),
+                 c(as.character(1:5), "NA(a)", "NA(b)"))
+  }
+})
+
+test_that("DHHGAGE_cat5_2005plus omits 2001 and 2003, where 15 to 19 is one group", {
+  expect_false(any(c("cchs2001_p", "cchs2003_p") %in%
+                     databases_for("DHHGAGE_cat5_2005plus")))
+})

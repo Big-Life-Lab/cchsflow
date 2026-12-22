@@ -11,7 +11,8 @@ dir <- Sys.getenv("CCHS_PUMF_RDATA", "../cchsflow-data/data/sources/rdata")
 cyc <- c("2001", "2003", "2005", "2007_2008", "2009_2010", "2011_2012",
          "2013_2014", "2015_2016", "2017_2018", "2019_2020", "2022")
 want <- c("DHHGMS", "DHHGMS_cat2", "DHHGHSZ", "DHHGHSZ_cat2",
-          "DHHGAGE_2005plus", "DHHGAGE_cat8", "DHHGAGE_cat5")
+          "DHHGAGE_2005plus", "DHHGAGE_cat8", "DHHGAGE_cat5",
+          "DHHGAGE_cat5_2005plus")
 
 for (cy in cyc) {
   db <- paste0("cchs", cy, "_p")
