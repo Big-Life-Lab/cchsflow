@@ -180,3 +180,125 @@ test_that("categorize_bmi() works in dataframe context via mutate", {
 # R/legacy/bmi-legacy.R but are not exported. Tests removed as part of
 # CRAN submission cleanup (re: #189).
 # ===========================================================================
+
+# ===========================================================================
+# Source ranges and source categories
+# ===========================================================================
+
+recode_bmi <- function(df, variables, database) {
+  # rec_with_table() needs a data frame with more than one column
+  out <- suppressWarnings(suppressMessages(rec_with_table(
+    data.frame(id = seq_len(nrow(df)), df), variables = variables,
+    database_name = database, variable_details = variable_details,
+    log = FALSE, notes = FALSE)))
+  as.data.frame(out)
+}
+
+test_that("BMI functions accept every weight the Master worksheet allows", {
+  # 136 kg is above the PUMF limit (135) and within the Master limit (258.75)
+  expect_equal(calculate_bmi(c(1.80, 1.80), c(136, 200)),
+               c(136, 200) / 1.80^2, tolerance = 1e-6)
+  expect_equal(adjust_bmi(1, 1.80, 150),
+               -1.07575 + 1.07592 * 150 / 1.80^2, tolerance = 1e-6)
+  r <- recode_bmi(data.frame(HWTDVHTM = c(1.8, 1.8), HWTDVWTK = c(80, 150)),
+                  c("HWTDHTM", "HWTDWTK", "HWTDBMI_der"), "cchs2017_2018_m")
+  expect_equal(as.numeric(r$HWTDBMI_der), c(80, 150) / 1.8^2, tolerance = 1e-6)
+})
+
+test_that("2001 and 2003 height codes convert to the inches in their labels", {
+  # Codes 1 to 31 are 44 to 74 inches. Statistics Canada's BMI uses 74 inches
+  # (1.880 m) for the top group, "74+".
+  for (x in list(c("HWTAGHT", "cchs2001_p"), c("HWTCGHT", "cchs2003_p"))) {
+    df <- data.frame(1:31)
+    names(df) <- x[1]
+    r <- recode_bmi(df, "HWTGHTM", x[2])
+    expect_equal(as.numeric(r$HWTGHTM), (1:31 + 43) * 0.0254, tolerance = 1e-3)
+  }
+})
+
+test_that("PUMF weights of 137 kg, the 2001 and 2003 maximum, are kept", {
+  r <- recode_bmi(data.frame(HWTAGWTK = c(27, 135, 137, 999.96)), "HWTGWTK",
+                  "cchs2001_p")
+  expect_equal(as.numeric(r$HWTGWTK)[1:3], c(27, 135, 137))
+  expect_true(is.na(r$HWTGWTK[4]))
+})
+
+test_that("BMI values are not listed for the 2019-2020 PUMF, which has none", {
+  vars <- c("HWTGHTM", "HWTGWTK", "HWTGBMI", "HWTGBMI_der", "HWTGBMI_der_cat4",
+            "HWTGBMI_der_cat6", "HWTGCOR", "HWTGCOR_der")
+  expect_true(all(vars %in% variables$variable))
+  expect_false(any(grepl("cchs2019_2020_p",
+    variables$databaseStart[variables$variable %in% vars])))
+  expect_false(any(grepl("cchs2019_2020_p",
+    variable_details$databaseStart[variable_details$variable %in% vars])))
+})
+
+# ===========================================================================
+# categorize_bmi_adult() -- six WHO classes, ages 18 and over
+# ===========================================================================
+
+test_that("categorize_bmi_adult() maps the WHO boundaries", {
+  bmi <- c(18.4, 18.5, 24.9, 25, 29.9, 30, 34.9, 35, 39.9, 40, 55)
+  expect_equal(as.character(categorize_bmi_adult(bmi, age = rep(50, 11))),
+               as.character(c(1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6)))
+})
+
+test_that("categorize_bmi_adult() is not applicable under age 18", {
+  r <- categorize_bmi_adult(c(22, 22, 22, NA), age = c(12, 17, 18, 17))
+  expect_equal(as.character(r), c("NA(a)", "NA(a)", "2", "NA(a)"))
+})
+
+test_that("categorize_bmi_adult() tracks missing inputs", {
+  r <- categorize_bmi_adult(
+    c(tagged_na("a"), tagged_na("b"), NA, 22, 22),
+    age = c(50, 50, 50, tagged_na("b"), NA))
+  # A plain NA stays NA, as in categorize_bmi()
+  expect_equal(as.character(r), c("NA(a)", "NA(b)", NA, "NA(b)", NA))
+})
+
+test_that("categorize_bmi_adult() works in dataframe context via mutate", {
+  df <- data.frame(bmi = c(22, 33, 41), age = c(30, 70, 15))
+  r <- dplyr::mutate(df, class = categorize_bmi_adult(bmi, age))
+  expect_equal(as.character(r$class), c("2", "4", "NA(a)"))
+})
+
+test_that("BMI classes cover ages 65 and over in the 2001 PUMF", {
+  # Statistics Canada's own 2001 BMI (HWTAGBMI) covers ages 20 to 64 only
+  df <- data.frame(DHHAGAGE = c(2, 3, 12, 15), HWTAGHT = 23,
+                   HWTAGWTK = c(70, 70, 90, 110), HWTAGBMI = c(NA, 24.3, NA, NA))
+  r <- recode_bmi(df, c("DHHGAGE_cont", "HWTGHTM", "HWTGWTK", "HWTGBMI",
+                        "HWTGBMI_der", "HWTGBMI_der_cat6"), "cchs2001_p")
+  expect_equal(is.na(r$HWTGBMI), c(TRUE, FALSE, TRUE, TRUE))
+  expect_false(any(is.na(as.numeric(r$HWTGBMI_der))))
+  expect_equal(as.character(r$HWTGBMI_der_cat6), c("NA(a)", "2", "4", "5"))
+})
+
+test_that("Master BMI classes use DHH_AGE", {
+  r <- recode_bmi(data.frame(DHH_AGE = c(17, 18, 70), HWTDVHTM = 1.7,
+                             HWTDVWTK = c(70, 70, 150)),
+                  c("DHH_AGE", "HWTDHTM", "HWTDWTK", "HWTDBMI_der",
+                    "HWTDBMI_der_cat6"), "cchs2017_2018_m")
+  expect_equal(as.character(r$HWTDBMI_der_cat6), c("NA(a)", "2", "6"))
+})
+
+# ===========================================================================
+# HWTGISW_cat2 -- overweight or obese, ages 18 and over, across the 2019 break
+# ===========================================================================
+
+test_that("HWTGISW_cat2 collapses four classes and keeps two from 2019", {
+  codes <- c(1, 2, 3, 4, 6, 9)
+  expected <- c("1", "1", "2", "2", "NA(a)", "NA(b)")
+  sources <- c(cchs2003_p = "HWTCGISW", cchs2005_p = "HWTEGISW",
+               cchs2013_2014_p = "HWTGISW", cchs2017_2018_p = "HWTDGISW")
+  for (db in names(sources)) {
+    df <- data.frame(codes)
+    names(df) <- sources[[db]]
+    expect_equal(as.character(recode_bmi(df, "HWTGISW_cat2", db)$HWTGISW_cat2),
+                 expected)
+  }
+  for (db in c("cchs2019_2020_p", "cchs2022_p")) {
+    df <- data.frame(HWTDGISW = c(1, 2, 6, 9))
+    expect_equal(as.character(recode_bmi(df, "HWTGISW_cat2", db)$HWTGISW_cat2),
+                 c("1", "2", "NA(a)", "NA(b)"))
+  }
+})

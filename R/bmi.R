@@ -33,6 +33,12 @@ BMI_CORRECTION_FEMALE <- list(intercept = -0.12374, slope = 1.05129)
 #' not applicable > not stated. Out-of-range inputs receive the
 #' worksheet's else rule.
 #'
+#' The derived BMI covers every respondent with a height and a weight. In
+#' 2001, Statistics Canada's own BMI covers ages 20 to 64 only, so use the
+#' derived BMI for other ages. In 2001 and 2003 the derived BMI includes
+#' pregnant respondents, whom Statistics Canada's BMI leaves out. The
+#' 2019-2020 PUMF has no height, weight, or BMI.
+#'
 #' @param height_m Height in metres.
 #' @param weight_kg Weight in kilograms.
 #' @param output_format Output missing data format: "tagged_na" (default)
@@ -56,16 +62,18 @@ BMI_CORRECTION_FEMALE <- list(intercept = -0.12374, slope = 1.05129)
 #'
 #' @export
 calculate_bmi <- function(height_m, weight_kg, output_format = "tagged_na") {
-  # Step 1: Clean inputs — use PUMF variable names for pattern lookup.
+  # Step 1: Clean inputs — use Master variable names for pattern lookup.
+  # The Master ranges contain the PUMF ranges, so they suit both sources; the
+  # PUMF weight limit would drop valid Master weights above it.
   # When called via rec_with_table(), inputs are already pre-cleaned by
   # the feeder variable rows; Step 1 is a safety net for direct callers.
   cleaned <- clean_variables(
-    vars = list(HWTGHTM = height_m, HWTGWTK = weight_kg),
+    vars = list(HWTDHTM = height_m, HWTDWTK = weight_kg),
     output_format = "tagged_na"
   )
 
-  ht <- cleaned$HWTGHTM
-  wt <- cleaned$HWTGWTK
+  ht <- cleaned$HWTDHTM
+  wt <- cleaned$HWTDWTK
 
   # Step 2: Domain logic
   result <- dplyr::case_when(
@@ -129,15 +137,15 @@ calculate_bmi <- function(height_m, weight_kg, output_format = "tagged_na") {
 #' @export
 adjust_bmi <- function(sex, height_m, weight_kg,
                        output_format = "tagged_na") {
-  # Step 1: Clean inputs
+  # Step 1: Clean inputs — Master ranges suit both sources (see calculate_bmi)
   cleaned <- clean_variables(
-    vars = list(DHH_SEX = sex, HWTGHTM = height_m, HWTGWTK = weight_kg),
+    vars = list(DHH_SEX = sex, HWTDHTM = height_m, HWTDWTK = weight_kg),
     output_format = "tagged_na"
   )
 
   s <- cleaned$DHH_SEX
-  ht <- cleaned$HWTGHTM
-  wt <- cleaned$HWTGWTK
+  ht <- cleaned$HWTDHTM
+  wt <- cleaned$HWTDWTK
 
   # Calculate raw BMI for valid height/weight (internal, no output cleaning)
   raw_bmi <- dplyr::case_when(
@@ -202,7 +210,8 @@ adjust_bmi <- function(sex, height_m, weight_kg,
 #' # Vector
 #' categorize_bmi(bmi = c(16, 22, 27, 35))
 #'
-#' @seealso \code{\link{calculate_bmi}}, \code{\link{adjust_bmi}}
+#' @seealso \code{\link{calculate_bmi}}, \code{\link{adjust_bmi}},
+#'   \code{\link{categorize_bmi_adult}} for the obesity classes
 #'
 #' @export
 categorize_bmi <- function(bmi, output_format = "tagged_na") {
@@ -231,4 +240,81 @@ categorize_bmi <- function(bmi, output_format = "tagged_na") {
     output_format = output_format
   )
   prep_cat_output(output_cleaned$HWTGBMI_der_cat4)
+}
+
+#' @title Categorize adult BMI into six WHO classes
+#'
+#' @description
+#' Maps continuous BMI to the WHO adult classification with obesity classes
+#' I, II, and III. Respondents under age 18 are not applicable, because the
+#' adult cut-points do not apply to them.
+#'
+#' @details
+#' Uses the WHO adult BMI classification (WHO, 2000):
+#' 1 = underweight (< 18.5), 2 = normal weight (18.5-24.9),
+#' 3 = overweight (25.0-29.9), 4 = obese class I (30.0-34.9),
+#' 5 = obese class II (35.0-39.9), 6 = obese class III (>= 40.0).
+#'
+#' The worksheet routes HWTGBMI_der and DHHGAGE_cont (PUMF), or HWTDBMI_der
+#' and DHH_AGE (Master), to the same parameters. In the 2001 and 2003 PUMF,
+#' ages 15 to 19 are one group with a midpoint of 17, so respondents aged 18
+#' and 19 are not applicable in those cycles.
+#'
+#' \code{\link{categorize_bmi}} has four classes and does not use age.
+#' Missing-data handling follows the v3 3-step architecture with priority
+#' not applicable > not stated.
+#'
+#' @param bmi Continuous BMI value (from \code{\link{calculate_bmi}} or any
+#'   source).
+#' @param age Age in years.
+#' @param output_format Output missing data format: "tagged_na" (default)
+#'   or "original".
+#'
+#' @return Factor with levels 1 to 6. Missing data: "NA(a)" (not applicable,
+#'   including under age 18) and "NA(b)" (not stated/invalid).
+#'
+#' @references World Health Organization. Obesity: preventing and managing
+#'   the global epidemic. WHO Technical Report Series 894. Geneva: WHO; 2000.
+#'
+#' @examples
+#' # Scalar
+#' categorize_bmi_adult(bmi = 37.2, age = 45)
+#'
+#' # Vector
+#' categorize_bmi_adult(bmi = c(16, 22, 27, 42), age = c(30, 15, 70, 81))
+#'
+#' @seealso \code{\link{calculate_bmi}}, \code{\link{categorize_bmi}}
+#'
+#' @export
+categorize_bmi_adult <- function(bmi, age, output_format = "tagged_na") {
+  # Step 1: Clean inputs — DHH_AGE accepts PUMF midpoints and Master ages
+  cleaned <- clean_variables(
+    vars = list(HWTGBMI_der = bmi, DHH_AGE = age),
+    output_format = "tagged_na"
+  )
+
+  b <- cleaned$HWTGBMI_der
+  a <- cleaned$DHH_AGE
+
+  # Step 2: Age limit, then WHO class boundaries
+  result <- dplyr::case_when(
+    !any_missing(a) & a < 18 ~
+      assign_missing("not_applicable", "HWTGBMI_der_cat6", output_format),
+    any_missing(b, a) ~
+      get_priority_missing(b, a, output_format = output_format),
+    b < 18.5 ~ 1L,
+    b < 25.0 ~ 2L,
+    b < 30.0 ~ 3L,
+    b < 35.0 ~ 4L,
+    b < 40.0 ~ 5L,
+    b >= 40.0 ~ 6L,
+    .default = assign_missing("not_stated", "HWTGBMI_der_cat6", output_format)
+  )
+
+  # Step 3: Clean output
+  output_cleaned <- clean_variables(
+    vars = list(HWTGBMI_der_cat6 = result),
+    output_format = output_format
+  )
+  prep_cat_output(output_cleaned$HWTGBMI_der_cat6)
 }

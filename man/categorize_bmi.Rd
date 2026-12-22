@@ -43,5 +43,6 @@ categorize_bmi(bmi = c(16, 22, 27, 35))
 
 }
 \seealso{
-\code{\link{calculate_bmi}}, \code{\link{adjust_bmi}}
+\code{\link{calculate_bmi}}, \code{\link{adjust_bmi}},
+  \code{\link{categorize_bmi_adult}} for the obesity classes
 }
