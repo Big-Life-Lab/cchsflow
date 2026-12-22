@@ -141,8 +141,9 @@ Where:
 - Adults: leisure = PAA_045×60 + PAA_050 + PAA_075×60 + PAA_080
 - Youth: leisure = PAYDVTOA + PAYDVADL
 - Vigorous from PAADVVIG (adults) or PAYDVVIG (youth)
-- Active days from PAADVDYS (adults) or PAYDVDYS (youth)
 ```
+
+All minutes are totals over the last 7 days, so dividing by 7 gives the daily average. The number of active days (`PAADVDYS`, `PAYDVDYS`) is not part of the calculation; the function uses it only to identify missing responses (see #201).
 
 ### PAADVWHO (WHO physical activity classification)
 
