@@ -35,6 +35,12 @@ Missing-data handling follows the v3 3-step architecture: input codes
 are converted using variable_details.csv metadata, with priority
 not applicable > not stated. Out-of-range inputs receive the
 worksheet's else rule.
+
+The derived BMI covers every respondent with a height and a weight. In
+2001, Statistics Canada's own BMI covers ages 20 to 64 only, so use the
+derived BMI for other ages. In 2001 and 2003 the derived BMI includes
+pregnant respondents, whom Statistics Canada's BMI leaves out. The
+2019-2020 PUMF has no height, weight, or BMI.
 }
 \examples{
 # Scalar
