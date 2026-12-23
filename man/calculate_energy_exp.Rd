@@ -22,10 +22,11 @@ calculate_energy_exp(
 \arguments{
 \item{age}{Continuous age variable.}
 
-\item{PAA_045}{Hours of recreational physical activity, 7-day total (18+).}
+\item{PAA_045}{Hours of sports/fitness/recreational physical activity,
+7-day total (18+).}
 
-\item{PAA_050}{Minutes of recreational physical activity, 7-day total,
-in addition to PAA_045 (18+).}
+\item{PAA_050}{Minutes of sports/fitness/recreational physical activity,
+7-day total, in addition to PAA_045 (18+).}
 
 \item{PAA_075}{Hours of other physical activity, 7-day total (18+).}
 
@@ -37,7 +38,7 @@ identify missing responses.}
 
 \item{PAADVVIG}{Minutes of vigorous activity over 7 days (18+).}
 
-\item{PAYDVTOA}{Total minutes of other activities over 7 days (12-17).}
+\item{PAYDVTOA}{Total minutes of other physical activity over 7 days (12-17).}
 
 \item{PAYDVADL}{Total minutes of leisure physical activity over 7
 days (12-17).}

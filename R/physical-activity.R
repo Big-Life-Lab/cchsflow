@@ -23,16 +23,17 @@
 #' not applicable > not stated.
 #'
 #' @param age Continuous age variable.
-#' @param PAA_045 Hours of recreational physical activity, 7-day total (18+).
-#' @param PAA_050 Minutes of recreational physical activity, 7-day total,
-#'   in addition to PAA_045 (18+).
+#' @param PAA_045 Hours of sports/fitness/recreational physical activity,
+#'   7-day total (18+).
+#' @param PAA_050 Minutes of sports/fitness/recreational physical activity,
+#'   7-day total, in addition to PAA_045 (18+).
 #' @param PAA_075 Hours of other physical activity, 7-day total (18+).
 #' @param PAA_080 Minutes of other physical activity, 7-day total, in
 #'   addition to PAA_075 (18+).
 #' @param PAADVDYS Number of active days over 7 days (18+). Used only to
 #'   identify missing responses.
 #' @param PAADVVIG Minutes of vigorous activity over 7 days (18+).
-#' @param PAYDVTOA Total minutes of other activities over 7 days (12-17).
+#' @param PAYDVTOA Total minutes of other physical activity over 7 days (12-17).
 #' @param PAYDVADL Total minutes of leisure physical activity over 7
 #'   days (12-17).
 #' @param PAYDVVIG Total minutes of vigorous physical activity over 7
