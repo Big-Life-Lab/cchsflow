@@ -20,10 +20,46 @@
 # Dependencies loaded via DESCRIPTION Depends (dplyr, yaml)
 # Path handling uses system.file() instead of here::here()
 
+# Worksheet files already read in this session, one entry per path
+.worksheet_file_cache <- new.env(parent = emptyenv())
+
+#' Read a file once per session
+#'
+#' Keeps the result in memory and reads the file again only if its size or
+#' modification time has changed. Missing-data look-ups request the worksheets
+#' for every call to a derived variable function, which rec_with_table() makes
+#' for every row, so parsing the file each time dominated the run time.
+#'
+#' @param path Character. Path to the file
+#' @param read Function that takes the path and returns the contents
+#' @return The value of \code{read(path)}
+#' @noRd
+read_file_once <- function(path, read) {
+  key <- normalizePath(path)
+  info <- file.info(key, extra_cols = FALSE)
+  stamp <- c(info$size, as.numeric(info$mtime))
+  stored <- .worksheet_file_cache[[key]]
+  if (is.null(stored) || !identical(stored$stamp, stamp)) {
+    stored <- list(stamp = stamp, value = read(key))
+    .worksheet_file_cache[[key]] <- stored
+  }
+  stored$value
+}
+
+#' Read a worksheet CSV file
+#'
+#' @param path Character. Path to the CSV file
+#' @return Data frame
+#' @noRd
+read_worksheet_csv <- function(path) {
+  read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+}
+
 #' Load worksheet metadata from CSV files
 #' 
 #' Loads variables.csv or variable_details.csv with proper error handling
-#' and standardization. Supports both CSV and RData formats.
+#' and standardization. Supports both CSV and RData formats. The CSV file is
+#' read once per session, and again if it changes.
 #'
 #' @param metadata_type Character. Either "variables" or "variable_details"
 #' @param use_rdata Logical. Use .RData files if TRUE, CSV if FALSE
@@ -54,7 +90,7 @@ load_worksheet_metadata <- function(metadata_type = c("variables", "variable_det
   
   # Load from CSV with file size check
   if (file.exists(csv_file) && file.size(csv_file) > 0) {
-    metadata <- read.csv(csv_file, stringsAsFactors = FALSE, check.names = FALSE)
+    metadata <- read_file_once(csv_file, read_worksheet_csv)
     
     # Auto-save to RData for future performance (from load-variable-details.R feature)
     if (use_rdata) {

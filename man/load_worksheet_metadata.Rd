@@ -19,5 +19,6 @@ Data frame with metadata
 }
 \description{
 Loads variables.csv or variable_details.csv with proper error handling
-and standardization. Supports both CSV and RData formats.
+and standardization. Supports both CSV and RData formats. The CSV file is
+read once per session, and again if it changes.
 }
