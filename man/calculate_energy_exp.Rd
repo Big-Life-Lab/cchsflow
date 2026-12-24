@@ -22,19 +22,23 @@ calculate_energy_exp(
 \arguments{
 \item{age}{Continuous age variable.}
 
-\item{PAA_045}{Hours of vigorous sports/fitness activity (18+).}
+\item{PAA_045}{Hours of sports/fitness/recreational physical activity,
+7-day total (18+).}
 
-\item{PAA_050}{Minutes of vigorous sports/fitness activity (18+).}
+\item{PAA_050}{Minutes of sports/fitness/recreational physical activity,
+7-day total, in addition to PAA_045 (18+).}
 
-\item{PAA_075}{Hours of other physical activity (18+).}
+\item{PAA_075}{Hours of other physical activity, 7-day total (18+).}
 
-\item{PAA_080}{Minutes of other physical activity (18+).}
+\item{PAA_080}{Minutes of other physical activity, 7-day total, in
+addition to PAA_075 (18+).}
 
-\item{PAADVDYS}{Number of active days over 7 days (18+).}
+\item{PAADVDYS}{Number of active days over 7 days (18+). Used only to
+identify missing responses.}
 
 \item{PAADVVIG}{Minutes of vigorous activity over 7 days (18+).}
 
-\item{PAYDVTOA}{Total minutes of other activities over 7 days (12-17).}
+\item{PAYDVTOA}{Total minutes of other physical activity over 7 days (12-17).}
 
 \item{PAYDVADL}{Total minutes of leisure physical activity over 7
 days (12-17).}
@@ -42,7 +46,8 @@ days (12-17).}
 \item{PAYDVVIG}{Total minutes of vigorous physical activity over 7
 days (12-17).}
 
-\item{PAYDVDYS}{Total days physically active over 7 days (12-17).}
+\item{PAYDVDYS}{Total days physically active over 7 days (12-17). Used
+only to identify missing responses.}
 
 \item{output_format}{Output missing data format: "tagged_na" (default)
 or "original".}
@@ -61,9 +66,14 @@ In CCHS 2001-2014, PACDEE measures daily leisure energy expenditure
 for all ages. In CCHS 2015-2018, ages 12-17 use PAY_XXX variables
 and ages 18+ use PAA_XXX variables; this function combines both
 age groups. The formula is:
-EE = ((N * D * MET_value) / 60) / 7, where N = frequency over 7
-days, D = duration in minutes, and MET_value = 3 for leisure or 6
-for vigorous activity.
+EE = ((T - V) * 3 + V * 6) / 7 / 60, where T = total leisure minutes
+and V = vigorous minutes, both over the last 7 days. Moderate activity
+is 3 METs and vigorous activity is 6 METs, the values Statistics Canada
+uses for PAADVVOL (METs * minutes/week).
+
+The minutes are 7-day totals, not minutes per session, so the number of
+active days does not enter the formula. A respondent whose active days
+are not stated still gets a missing value.
 
 Missing-data handling follows the v3 3-step architecture: input codes
 are converted using variable_details.csv metadata, with priority
