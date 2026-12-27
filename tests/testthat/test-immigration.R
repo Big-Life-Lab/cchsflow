@@ -242,3 +242,13 @@ test_that("SDCDRES documents construct break at 2022", {
   expect_true(any(grepl("landed-immigrant", vd$notes)))
   expect_true(any(grepl("first arrival", vd$notes)))
 })
+
+test_that("categorize_immigration reads missing values as rec_with_table() passes them", {
+  # Survey variables arrive as text, and derived variables as factors
+  expect_equal(categorize_immigration("2", "1", "NA(b)", haven::tagged_na("a")), "NA(b)")
+  expect_equal(categorize_immigration("2", "1", "NA(a)", haven::tagged_na("a")), "NA(a)")
+  expect_equal(categorize_immigration("NA(b)", "NA(a)", "1", haven::tagged_na("a")), "NA(b)")
+  not_stated <- factor("NA(b)", levels = c("1", "2", "NA(b)"))
+  expect_equal(categorize_immigration("2", "1", not_stated, haven::tagged_na("a")), "NA(b)")
+  expect_equal(categorize_immigration("2", "1", factor("2", levels = "2"), haven::tagged_na("a")), 2)
+})

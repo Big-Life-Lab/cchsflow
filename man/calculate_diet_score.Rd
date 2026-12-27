@@ -54,7 +54,7 @@ consumption. Negative totals are floored to 0.
 
 Missing-data handling follows the v3 3-step architecture: input codes
 are converted using variable_details.csv metadata, with priority
-not applicable > not stated.
+not stated > not applicable.
 }
 \examples{
 # Scalar

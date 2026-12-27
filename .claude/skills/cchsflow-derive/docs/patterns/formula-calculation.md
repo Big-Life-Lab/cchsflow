@@ -106,9 +106,9 @@ calculate_bmi <- function(height_m, weight_kg,
   # Step 2: Domain logic
   result <- dplyr::case_when(
     any_missing(ht, wt) ~
-      get_priority_missing(ht, wt, output_format = output_format),
+      get_priority_missing(ht, wt),
     ht <= 0 ~
-      assign_missing("not_stated", "HWTGBMI_der", output_format),
+      assign_missing("not_stated", "HWTGBMI_der"),
     .default = wt / (ht ^ 2)
   )
 

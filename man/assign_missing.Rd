@@ -2,50 +2,30 @@
 % Please edit documentation in R/missing-data-functions.R
 \name{assign_missing}
 \alias{assign_missing}
-\title{Assign Missing Value for Variable and Output Format}
+\title{Give one missing value}
 \usage{
 assign_missing(missing_type, variable_name, output_format = "tagged_na")
 }
 \arguments{
-\item{missing_type}{Character. Type of missing value ("not_applicable" or "not_stated")}
+\item{missing_type}{"not_applicable" (the question does not apply to this person)
+or "not_stated" (it applies, and there is no usable answer).}
 
-\item{variable_name}{Character. Name of variable to get missing pattern for}
+\item{variable_name}{Name of the variable in variable_details.csv.}
 
-\item{output_format}{Character. Output format ("tagged_na" or "original")}
+\item{output_format}{"tagged_na" (default), or "original" for the variable's
+Statistics Canada code.}
 }
 \value{
-Single missing value in requested format using variable's pattern
+One missing value: NA(a) or NA(b), or the variable's code for "not
+  applicable" or "not stated". A variable without codes of its own uses 996 and
+  999. If every code could be a real value, the result is NA(a) or NA(b).
 }
 \description{
-Returns the appropriate missing value using variable-specific missing patterns.
-Uses Level 4 pattern detection to get the correct codes for the variable.
-}
-\details{
-**Missing Value Types**:
-- **"not_applicable"**: Question doesn't apply to this respondent (NA::a codes)
-- **"not_stated"**: Respondent refusal, missing data, unknown (NA::b codes)
-
-**Architecture Integration**:
-- Uses `get_missing_config()` to get variable-specific missing codes
-- Supports different missing patterns (single-digit: 6,9; triple-digit: 996,999; etc.)
-- Falls back to BMI pattern if variable not found
-
-**Usage Pattern**:
-Use in `case_when()` `.default` clauses where domain logic determines
-the appropriate missing type for non-matching cases.
+Use it in a derived function where the logic decides that a result is missing.
 }
 \examples{
-\dontrun{
-# Domain logic assigns appropriate missing type
-dplyr::case_when(
-  smoking_status == "former_daily" ~ age_started_smoking,
-  .default = assign_missing("not_applicable", "SMKG207_cont", output_format)
-)
-}
-
-# Different variables may have different missing patterns
-assign_missing("not_applicable", "SMKG207_cont", "tagged_na")
-assign_missing("not_applicable", "SMKG207_cont", "original")
-assign_missing("not_stated", "SMKG207_cont", "original")
+assign_missing("not_applicable", "DHHGAGE_cont")
+assign_missing("not_applicable", "DHHGAGE_cont", "original")
+assign_missing("not_stated", "DHHGAGE_cont", "original")
 
 }

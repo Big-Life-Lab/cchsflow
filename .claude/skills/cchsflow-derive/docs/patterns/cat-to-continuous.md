@@ -96,8 +96,7 @@ calculate_my_var_cont <- function(cat_var, continuous_companion = NULL,
     cleaned$cat_var == 4 & !any_missing(cleaned$companion) ~
       cleaned$companion,
     cleaned$cat_var == 4 ~ 5.0,
-    .default = assign_missing("not_applicable", "my_var_cont",
-                              output_format)
+    .default = assign_missing("not_applicable", "my_var_cont")
   )
 
   # Step 3: Clean outputs — user's requested format

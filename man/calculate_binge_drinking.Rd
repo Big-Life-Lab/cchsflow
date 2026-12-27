@@ -52,9 +52,9 @@ Identifies binge drinking from daily consumption over the past week:
 \details{
 Only respondents who drank in the past week (\code{ALW_1} = 1) are
 assessed; non-drinkers receive \code{haven::tagged_na("a")} (not
-applicable). Missing-data handling follows the v3 3-step architecture:
+applicable), whatever else is missing. Missing-data handling follows the v3 3-step architecture:
 input codes (6-9 single-digit, 996-999 triple-digit) are converted using
-variable_details.csv metadata, with priority not applicable > not stated.
+variable_details.csv metadata, with priority not stated > not applicable.
 Out-of-range inputs receive the worksheet's else rule
 (\code{haven::tagged_na("b")}).
 }

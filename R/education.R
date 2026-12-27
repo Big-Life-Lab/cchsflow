@@ -12,7 +12,7 @@
 #' post-secondary, then secondary graduation, then less than secondary.
 #' EHG2_01 missing does not block derivation when EHG2_02/03/04 are
 #' valid. Missing-data handling follows the v3 3-step architecture with
-#' priority not applicable > not stated.
+#' priority not stated > not applicable.
 #'
 #' @param EHG2_01 Highest grade of elementary or high school (1 = Grade 8
 #'   or lower, 2 = Grade 9-10, 3 = Grade 11-13).
@@ -60,10 +60,10 @@ derive_EDUDR04_2015plus <- function(EHG2_01, EHG2_02, EHG2_03, EHG2_04,
   result <- dplyr::case_when(
     # All valid skip — education module not asked
     any_missing(e1) & any_missing(e2) & any_missing(e3) & any_missing(e4) ~
-      get_priority_missing(e1, e2, e3, e4, output_format = output_format),
+      get_priority_missing(e1, e2, e3, e4),
     # EHG2_02 or EHG2_03 missing — can't determine education level
     any_missing(e2) | any_missing(e3) ~
-      assign_missing("not_stated", "EDUDR04", output_format),
+      assign_missing("not_stated", "EDUDR04"),
     # Cat 4: Post-secondary graduation (EHG2_04 between 3 and 7)
     e4 %in% c(3, 4, 5, 6, 7) ~ 4L,
     # Cat 3: Some post-secondary (EHG2_03 == 1 but highest credential is HS or less)
@@ -73,11 +73,11 @@ derive_EDUDR04_2015plus <- function(EHG2_01, EHG2_02, EHG2_03, EHG2_04,
     # Cat 1: Less than secondary
     # If e1 is missing AND no HS diploma, result is missing (can't determine grade)
     any_missing(e1) & e2 == 2 & e3 == 2 ~
-      assign_missing("not_stated", "EDUDR04", output_format),
+      assign_missing("not_stated", "EDUDR04"),
     # If e1 is valid low grade OR no HS diploma, it's less than secondary
     e2 == 2 & e3 == 2 ~ 1L,
     # Fallback
-    .default = assign_missing("not_stated", "EDUDR04", output_format)
+    .default = assign_missing("not_stated", "EDUDR04")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===

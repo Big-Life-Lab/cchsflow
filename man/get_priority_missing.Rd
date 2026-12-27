@@ -2,31 +2,36 @@
 % Please edit documentation in R/missing-data-functions.R
 \name{get_priority_missing}
 \alias{get_priority_missing}
-\title{Universal Priority Missing Value Processing (Level 1-4 Integrated)}
+\title{Choose one reason when several values are missing}
 \usage{
 get_priority_missing(..., auto_detect = TRUE, output_format = "tagged_na")
 }
 \arguments{
-\item{...}{Variables to process for missing data priority}
+\item{...}{Variables to combine.}
 
-\item{auto_detect}{Logical. Auto-detect patterns from metadata (default TRUE)}
+\item{auto_detect}{Use FALSE for a cleaned quantity that can really reach 996. See
+\code{\link{any_missing}}.}
 
-\item{output_format}{Character. Output format control ("tagged_na", "original")}
+\item{output_format}{"tagged_na" (default), or "original" for the codes 996 and
+999. Inside a derived function, use tagged NAs and let
+\code{\link{clean_variables}} write the codes at the end.}
 }
 \value{
-Vector with highest priority missing values
+Numeric vector, as long as the first variable. An element with no
+  missing value is NA.
 }
 \description{
-Returns missing values with highest priority based on configurable hierarchy
-defined in YAML configuration. Works element-wise with dplyr::case_when().
+Returns the missing value to use for each element. Not stated comes before not
+applicable, as in Statistics Canada's derived variables: a required question
+without an answer decides the result, even if another question was skipped. A blank
+is used only if no variable gives a reason.
+}
+\details{
+People the question is not about are not applicable, whatever else is missing. The
+derived function must check for them first, with a condition of its own.
 }
 \examples{
-# CCHS priority: "Not Applicable" (NA::a) > "Not Stated" (NA::b)
+# Not stated comes before not applicable
 get_priority_missing(haven::tagged_na("a"), haven::tagged_na("b"))
-
-\dontrun{
-# Universal usage in derived variables
-get_priority_missing(height, weight, output_format = "original")
-}
 
 }

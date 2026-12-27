@@ -5,7 +5,8 @@
 # Canonical v3 3-step architecture:
 #   Step 1 - clean_variables() with output_format = "tagged_na" (metadata-driven
 #            missing-code conversion and out-of-range validation)
-#   Step 2 - dplyr::case_when() with any_missing() as the first arm
+#   Step 2 - dplyr::case_when(): first the people the question is not about, and
+#            then any_missing()
 #   Step 3 - clean_variables() on the derived variable with the user's format
 #
 # Worksheet derived variables: binge_drinker, ALWDVSTR_der, ALWDVLTR_der
@@ -70,6 +71,9 @@ assess_drinking_risk <- function(cleaned, risk_type, derived_var,
 
   # Step 2: domain logic
   result <- dplyr::case_when(
+    # Non-drinkers (past year or past week) are not applicable, whatever else is missing
+    cleaned$ALC_1 == 2 | cleaned$ALW_1 == 2 ~
+      assign_missing("not_applicable", derived_var),
     any_missing(
       cleaned$DHH_SEX, cleaned$ALWDWKY, cleaned$ALC_1, cleaned$ALW_1,
       cleaned$ALW_2A1, cleaned$ALW_2A2, cleaned$ALW_2A3, cleaned$ALW_2A4,
@@ -80,9 +84,6 @@ assess_drinking_risk <- function(cleaned, risk_type, derived_var,
         cleaned$ALW_2A1, cleaned$ALW_2A2, cleaned$ALW_2A3, cleaned$ALW_2A4,
         cleaned$ALW_2A5, cleaned$ALW_2A6, cleaned$ALW_2A7
       ),
-    # Non-drinkers (past year or past week) are not applicable
-    cleaned$ALC_1 == 2 | cleaned$ALW_1 == 2 ~
-      assign_missing("not_applicable", derived_var),
     cleaned$DHH_SEX == 1 & exceeds_male ~ 1,
     cleaned$DHH_SEX == 2 & exceeds_female ~ 1,
     .default = 2
@@ -109,9 +110,9 @@ assess_drinking_risk <- function(cleaned, risk_type, derived_var,
 #' @details
 #' Only respondents who drank in the past week (\code{ALW_1} = 1) are
 #' assessed; non-drinkers receive \code{haven::tagged_na("a")} (not
-#' applicable). Missing-data handling follows the v3 3-step architecture:
+#' applicable), whatever else is missing. Missing-data handling follows the v3 3-step architecture:
 #' input codes (6-9 single-digit, 996-999 triple-digit) are converted using
-#' variable_details.csv metadata, with priority not applicable > not stated.
+#' variable_details.csv metadata, with priority not stated > not applicable.
 #' Out-of-range inputs receive the worksheet's else rule
 #' (\code{haven::tagged_na("b")}).
 #'
@@ -195,6 +196,8 @@ calculate_binge_drinking <- function(DHH_SEX, ALW_1, ALW_2A1, ALW_2A2,
 
   # Step 2: domain logic
   result <- dplyr::case_when(
+    # No drinks in the past week: not applicable, whatever else is missing
+    cleaned$ALW_1 == 2 ~ assign_missing("not_applicable", "binge_drinker"),
     any_missing(
       cleaned$DHH_SEX, cleaned$ALW_1,
       cleaned$ALW_2A1, cleaned$ALW_2A2, cleaned$ALW_2A3, cleaned$ALW_2A4,
@@ -205,8 +208,6 @@ calculate_binge_drinking <- function(DHH_SEX, ALW_1, ALW_2A1, ALW_2A2,
         cleaned$ALW_2A1, cleaned$ALW_2A2, cleaned$ALW_2A3, cleaned$ALW_2A4,
         cleaned$ALW_2A5, cleaned$ALW_2A6, cleaned$ALW_2A7
       ),
-    # No drinks in the past week: not applicable
-    cleaned$ALW_1 == 2 ~ assign_missing("not_applicable", "binge_drinker"),
     cleaned$DHH_SEX == 1 & max_daily >= BINGE_THRESHOLDS$male ~ 1,
     cleaned$DHH_SEX == 2 & max_daily >= BINGE_THRESHOLDS$female ~ 1,
     .default = 2
@@ -230,10 +231,11 @@ calculate_binge_drinking <- function(DHH_SEX, ALW_1, ALW_2A1, ALW_2A2,
 #'
 #' @details
 #' Non-drinkers in the past year (\code{ALC_1} = 2) or past week
-#' (\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable).
+#' (\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable),
+#' whatever else is missing.
 #' Thresholds are exceeded strictly (e.g. 4+ drinks on a day for males).
 #' Missing-data handling follows the v3 3-step architecture with priority
-#' not applicable > not stated; out-of-range inputs receive the worksheet's
+#' not stated > not applicable; out-of-range inputs receive the worksheet's
 #' else rule.
 #'
 #' @inheritParams calculate_binge_drinking
@@ -302,10 +304,11 @@ calculate_drinking_risk_short <- function(DHH_SEX, ALWDWKY, ALC_1, ALW_1,
 #'
 #' @details
 #' Non-drinkers in the past year (\code{ALC_1} = 2) or past week
-#' (\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable).
+#' (\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable),
+#' whatever else is missing.
 #' Thresholds are reached inclusively (e.g. exactly 20 drinks/week flags a
 #' male respondent). Missing-data handling follows the v3 3-step
-#' architecture with priority not applicable > not stated; out-of-range
+#' architecture with priority not stated > not applicable; out-of-range
 #' inputs receive the worksheet's else rule.
 #'
 #' @inheritParams calculate_drinking_risk_short

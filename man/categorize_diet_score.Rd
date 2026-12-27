@@ -28,7 +28,7 @@ The cutpoints follow the scoring scheme from
 \code{\link{calculate_diet_score}}: scores below 2 indicate poor diet
 quality, 2-7 indicate fair quality, and 8-10 indicate adequate
 consumption of fruits and vegetables. Missing-data handling follows
-the v3 3-step architecture with priority not applicable > not stated.
+the v3 3-step architecture with priority not stated > not applicable.
 }
 \examples{
 # Scalar

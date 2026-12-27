@@ -16,7 +16,7 @@
 #'
 #' Missing-data handling follows the v3 3-step architecture: input codes
 #' are converted using variable_details.csv metadata, with priority
-#' not applicable > not stated.
+#' not stated > not applicable.
 #'
 #' @param FVCDFRU Daily fruit consumption (servings/day).
 #' @param FVCDSAL Daily salad consumption (servings/day).
@@ -104,10 +104,9 @@ calculate_diet_score <-
     # Clamp to [0, 10]
     result <- dplyr::case_when(
       all_missing ~
-        get_priority_missing(fru, sal, pot, car, veg, jui,
-                             output_format = output_format),
+        get_priority_missing(fru, sal, pot, car, veg, jui),
       is.na(diet_raw) ~
-        assign_missing("not_stated", "diet_score", output_format),
+        assign_missing("not_stated", "diet_score"),
       diet_raw < 0 ~ 0,
       diet_raw > 10 ~ 10,
       TRUE ~ diet_raw
@@ -133,7 +132,7 @@ calculate_diet_score <-
 #' \code{\link{calculate_diet_score}}: scores below 2 indicate poor diet
 #' quality, 2-7 indicate fair quality, and 8-10 indicate adequate
 #' consumption of fruits and vegetables. Missing-data handling follows
-#' the v3 3-step architecture with priority not applicable > not stated.
+#' the v3 3-step architecture with priority not stated > not applicable.
 #'
 #' @param diet_score Derived diet score (0-10). See
 #'   \code{\link{calculate_diet_score}}.
@@ -165,11 +164,11 @@ categorize_diet_score <- function(diet_score, output_format = "tagged_na") {
   # === STEP 2: CATEGORIZATION ===
   result <- dplyr::case_when(
     any_missing(ds) ~
-      get_priority_missing(ds, output_format = output_format),
+      get_priority_missing(ds),
     ds >= 0 & ds < 2 ~ 1,
     ds >= 2 & ds < 8 ~ 2,
     ds >= 8 & ds <= 10 ~ 3,
-    .default = assign_missing("not_stated", "diet_score_cat3", output_format)
+    .default = assign_missing("not_stated", "diet_score_cat3")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===

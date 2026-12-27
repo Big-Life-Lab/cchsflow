@@ -69,11 +69,11 @@ calculate_pack_years (L7)
 These are shared infrastructure. You rarely write new L1 functions — you
 use them. Key functions to know:
 
-- `clean_variables(vars, variable_details, output_format)` — step 1 and 3
+- `clean_variables(vars, output_format)` — step 1 and 3
 - `any_missing(var1, var2, ...)` — vectorised missing detection
 - `get_priority_missing(var1, var2, ...)` — NA::b wins over NA::a
-- `assign_missing(type, var_name, variable_details)` — create typed missing
-- `derive_passthrough(value, variable_name, variable_details, output_format)` — L3 helper
+- `assign_missing(type, var_name)` — create typed missing
+- `derive_passthrough(value, variable_name, output_format)` — L3 helper
 
 ### L2: Midpoint mapping
 

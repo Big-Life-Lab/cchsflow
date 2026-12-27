@@ -64,9 +64,8 @@ cleaned <- clean_variables(
 
 **What this does:**
 
-1. Looks up each variable's missing codes in `variable_details.csv` via
-   `get_complete_pattern()`. For `SMK_005`, this might return
-   `na_a_codes = c(6)` and `na_b_codes = c(7, 8, 9)`.
+1. Looks up each variable's missing codes in `variable_details.csv`. For
+   `SMK_005`, these are 6 (`NA::a`) and 7, 8, and 9 (`NA::b`).
 2. Converts those raw codes to tagged NAs: `6` → `tagged_na("a")`,
    `7/8/9` → `tagged_na("b")`.
 3. Validates that all input vectors have the same length.
@@ -98,7 +97,7 @@ uses different codes in different cycles, the metadata handles it.
 
 ```r
 result <- dplyr::case_when(
-  # Check for missing data first — always the first arm
+  # Check for missing data before the domain logic
   any_missing(cleaned$SMK_005) ~
     get_priority_missing(cleaned$SMK_005, cleaned$SMK_030),
 
@@ -108,9 +107,12 @@ result <- dplyr::case_when(
   cleaned$SMK_005 == 3 ~ 3L,  # Former smoker
 
   # Catch-all: anything that didn't match
-  .default = assign_missing("not_applicable", "SMKDSTY_cat3", output_format)
+  .default = assign_missing("not_applicable", "SMKDSTY_cat3")
 )
 ```
+
+**Which missing reason?** Follow the order in Statistics Canada's derived
+variable documents. See [Missing data priority](#missing-data-priority).
 
 **Why check missing first?** If `SMK_005` is `tagged_na("b")` (not stated),
 comparing it to `1` returns `NA` (not `FALSE`), and `case_when()` would
@@ -170,23 +172,37 @@ See `vignette("tagged_na_usage")` for more background.
 |----------|---------|---------|
 | `any_missing(var1, var2, ...)` | Detect if any input has a missing value | Logical vector |
 | `get_priority_missing(var1, var2, ...)` | Return highest-priority missing code | NA::b wins over NA::a |
-| `assign_missing(type, var_name, output_format)` | Create a missing value of the right type | Tagged NA or numeric code |
+| `assign_missing(type, var_name)` | Create a missing value of the right type | Tagged NA |
 
 ### Missing data priority
 
-NA::b (not stated) has higher priority than NA::a (not applicable). If any
-input is NA::b, the output should be NA::b. This reflects that "data was
-collected but missing" is more informative than "question didn't apply."
+cchsflow uses the order in Statistics Canada's derived variable documents:
+
+1. **Exclusion.** People the question is not about are NA::a, whatever else
+   is missing. An example is non-drinkers, for drinking risk. Give the
+   exclusion its own arm, before `any_missing()`.
+2. **Not stated.** If any required input is NA::b, the output is NA::b, even
+   if another input is NA::a.
+3. **Skipped.** If the required inputs are missing and none is NA::b, the
+   output is NA::a.
+
+`get_priority_missing()` does steps 2 and 3. It cannot do step 1, because it
+does not know whom the question is about. Pass it only the inputs that the
+person needed, so that a question for other people does not decide the reason.
+
+Do not leave the reason to arithmetic. `NA::a + NA::b` can keep either one.
 
 ### Pattern in code
 
 ```r
-# Always check missing first in case_when()
 dplyr::case_when(
+  # 1. People the question is not about (leave out if there are none)
+  cleaned$gate == 2 ~ assign_missing("not_applicable", "output_var"),
+  # 2 and 3. Required inputs that are missing
   any_missing(cleaned$var1, cleaned$var2) ~
     get_priority_missing(cleaned$var1, cleaned$var2),
   # ... domain logic ...
-  .default = assign_missing("not_applicable", "output_var", output_format)
+  .default = assign_missing("not_applicable", "output_var")
 )
 ```
 
@@ -378,6 +394,22 @@ cleaned <- clean_variables(vars = list(...), output_format = "tagged_na")
 # Step 3: user's format
 output_clean <- clean_variables(vars = list(...), output_format = output_format)
 ```
+
+### Step 2 output_format pass-through
+
+**Wrong:**
+```r
+assign_missing("not_applicable", "my_var", output_format)
+```
+
+**Right:**
+```r
+assign_missing("not_applicable", "my_var")
+```
+
+Step 2 uses tagged NAs only. A code written in step 2 is an ordinary number to
+the rest of the calculation and to step 3, which cannot tell it from a real
+value. Step 3 writes the codes if the user asks for them.
 
 ### Joint missing check on gate + source variables
 

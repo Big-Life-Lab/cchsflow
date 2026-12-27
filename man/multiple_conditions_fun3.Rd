@@ -10,7 +10,8 @@ multiple_conditions_fun3(
   CCC_151,
   CCC_280,
   resp_condition_der,
-  CCC_051
+  CCC_051,
+  age = NULL
 )
 }
 \arguments{
@@ -38,11 +39,18 @@ variable was derived.}
 \item{CCC_051}{variable indicating if respondent has arthritis or
 rheumatism (1 = respondent has arthritis or rheumatism, 2 = respondent
 does not have arthritis or rheumatism)}
+
+\item{age}{age in years (DHHGAGE_cont for _p cycles, DHH_AGE for _m cycles).
+Only needed for 2015-2016, when some respondents aged 12 to 14 have
+no arthritis answer. Without it, their number is "NA(b)".}
 }
 \value{
 A categorical variable indicating the number of chronic conditions
  a respondent has. Respondents with 5 or more conditions are grouped in the
- "5+" category.
+ "5+" category. If any answer is missing, the number is "NA(b)" (not stated). It is
+ "NA(a)" (not applicable) if every question was skipped. Ages 12 to 14 without an
+ arthritis answer are the exception: the other conditions are counted, and
+ \code{\link{fewer_questions_fun}} shows who they are.
 }
 \description{
 This function generates a derived variable (number_conditions)

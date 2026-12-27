@@ -100,7 +100,7 @@ calculate_my_routed_var <- function(status, source_pumf,
     any_missing(cleaned$status) ~
       get_priority_missing(cleaned$status),
     cleaned$status %in% c(1, 2, 3, 6) ~
-      assign_missing("not_applicable", "my_routed_var", output_format),
+      assign_missing("not_applicable", "my_routed_var"),
 
     # Priority: Master exact > PUMF midpoint
     !any_missing(cleaned$source_master) ~ cleaned$source_master,
@@ -129,7 +129,7 @@ When the function extracts a subset based on status (not priority routing):
 result <- dplyr::case_when(
   any_missing(cleaned$status) ~ get_priority_missing(cleaned$status),
   cleaned$status == 1 ~ cleaned$age_started,
-  .default = assign_missing("not_applicable", "var_name", output_format)
+  .default = assign_missing("not_applicable", "var_name")
 )
 ```
 

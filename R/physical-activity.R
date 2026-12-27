@@ -20,7 +20,12 @@
 #'
 #' Missing-data handling follows the v3 3-step architecture: input codes
 #' are converted using variable_details.csv metadata, with priority
-#' not applicable > not stated.
+#' not stated > not applicable. The reason comes from the questions for the
+#' person's age, because the other questions never apply to them.
+#'
+#' Ages of 96 to 99 count as real, because Master files hold exact ages. If
+#' DHHGAGE_cont still has Statistics Canada's codes, clean it first under its own
+#' name: \code{clean_variables(list(DHHGAGE_cont = age))}.
 #'
 #' @param age Continuous age variable.
 #' @param PAA_045 Hours of sports/fitness/recreational physical activity,
@@ -61,7 +66,7 @@ calculate_energy_exp <-
            output_format = "tagged_na") {
     # === STEP 1: DATA CLEANING ===
     cleaned <- clean_variables(vars = list(
-      DHHGAGE_cont = age,
+      DHH_AGE = age,
       PAA_045 = PAA_045, PAA_050 = PAA_050,
       PAA_075 = PAA_075, PAA_080 = PAA_080,
       PAADVDYS = PAADVDYS, PAADVVIG = PAADVVIG,
@@ -69,51 +74,36 @@ calculate_energy_exp <-
       PAYDVVIG = PAYDVVIG, PAYDVDYS = PAYDVDYS
     ), output_format = "tagged_na")
 
-    age_c <- cleaned$DHHGAGE_cont
+    age_c <- cleaned$DHH_AGE
 
     # === STEP 2: CORE CALCULATION ===
-    # Adult leisure activity (age >= 18)
-    leisure_adult <- dplyr::case_when(
-      age_c >= 18 & !any_missing(cleaned$PAA_045, cleaned$PAA_050,
-                                  cleaned$PAA_075, cleaned$PAA_080) ~
-        cleaned$PAA_045 * 60 + cleaned$PAA_050 +
-        cleaned$PAA_075 * 60 + cleaned$PAA_080,
-      any_missing(cleaned$PAA_045, cleaned$PAA_050,
-                  cleaned$PAA_075, cleaned$PAA_080) ~
-        get_priority_missing(cleaned$PAA_045, cleaned$PAA_050,
-                             cleaned$PAA_075, cleaned$PAA_080,
-                             output_format = output_format),
-      .default = assign_missing("not_applicable", "energy_exp", output_format)
-    )
-
-    # Youth leisure activity (age < 18)
-    leisure_youth <- dplyr::case_when(
-      age_c < 18 & !any_missing(cleaned$PAYDVTOA, cleaned$PAYDVADL) ~
-        cleaned$PAYDVTOA + cleaned$PAYDVADL,
-      any_missing(cleaned$PAYDVTOA, cleaned$PAYDVADL) ~
-        get_priority_missing(cleaned$PAYDVTOA, cleaned$PAYDVADL,
-                             output_format = output_format),
-      .default = assign_missing("not_applicable", "energy_exp", output_format)
-    )
-
-    # Energy expenditure: youth path first, then adult.
     # Minutes are 7-day totals, so / 7 gives the daily average and / 60 converts
-    # MET-minutes to MET-hours (kcal/kg). Active days only gate missing values.
+    # MET-minutes to MET-hours (kcal/kg).
+    energy <- function(total, vigorous) {
+      ((total - vigorous) * 3 + vigorous * 6) / 7 / 60
+    }
+
+    # People aged 12 to 17 answer the PAY questions and adults the PAA questions.
+    # The result, or the reason it is missing, comes from the questions for the
+    # person's age. Totals can really reach 996 minutes, so auto_detect is FALSE.
     result <- dplyr::case_when(
-      # Youth path
-      !any_missing(cleaned$PAYDVVIG, leisure_youth, cleaned$PAYDVDYS) ~
-        ((leisure_youth - cleaned$PAYDVVIG) * 3 +
-         cleaned$PAYDVVIG * 6) / 7 / 60,
-      # Adult path
-      !any_missing(cleaned$PAADVDYS, cleaned$PAADVVIG, leisure_adult) ~
-        ((leisure_adult - cleaned$PAADVVIG) * 3 +
-         cleaned$PAADVVIG * 6) / 7 / 60,
-      # Missing propagation
-      any_missing(leisure_youth, cleaned$PAYDVDYS, cleaned$PAYDVVIG,
-                  leisure_adult, cleaned$PAADVDYS, cleaned$PAADVVIG) ~
-        get_priority_missing(leisure_youth, leisure_adult,
-                             output_format = output_format),
-      .default = assign_missing("not_stated", "energy_exp", output_format)
+      any_missing(age_c) ~ get_priority_missing(age_c),
+
+      # Aged 12 to 17
+      age_c < 18 & any_missing(cleaned$PAYDVTOA, cleaned$PAYDVADL, cleaned$PAYDVVIG,
+                               cleaned$PAYDVDYS, auto_detect = FALSE) ~
+        get_priority_missing(cleaned$PAYDVTOA, cleaned$PAYDVADL, cleaned$PAYDVVIG,
+                             cleaned$PAYDVDYS, auto_detect = FALSE),
+      age_c < 18 ~
+        energy(cleaned$PAYDVTOA + cleaned$PAYDVADL, cleaned$PAYDVVIG),
+
+      # Adults
+      any_missing(cleaned$PAA_045, cleaned$PAA_050, cleaned$PAA_075, cleaned$PAA_080,
+                  cleaned$PAADVVIG, cleaned$PAADVDYS, auto_detect = FALSE) ~
+        get_priority_missing(cleaned$PAA_045, cleaned$PAA_050, cleaned$PAA_075, cleaned$PAA_080,
+                             cleaned$PAADVVIG, cleaned$PAADVDYS, auto_detect = FALSE),
+      .default = energy(cleaned$PAA_045 * 60 + cleaned$PAA_050 +
+                          cleaned$PAA_075 * 60 + cleaned$PAA_080, cleaned$PAADVVIG)
     )
 
     # === STEP 3: OUTPUT VALIDATION ===
@@ -134,7 +124,7 @@ calculate_energy_exp <-
 #' The cutpoints follow the standard CCHS physical activity
 #' classification: < 1.5 kcal/kg/day = inactive, 1.5 to < 3.0 =
 #' moderately active, >= 3.0 = active. Missing-data handling follows
-#' the v3 3-step architecture with priority not applicable > not stated.
+#' the v3 3-step architecture with priority not stated > not applicable.
 #'
 #' @param energy_exp Continuous energy expenditure in kcal/kg/day. See
 #'   \code{\link{calculate_energy_exp}}.
@@ -166,11 +156,11 @@ categorize_energy_exp <- function(energy_exp, output_format = "tagged_na") {
   # === STEP 2: CATEGORIZATION ===
   result <- dplyr::case_when(
     any_missing(ee) ~
-      get_priority_missing(ee, output_format = output_format),
+      get_priority_missing(ee),
     ee >= 0 & ee < 1.5 ~ 1,
     ee >= 1.5 & ee < 3 ~ 2,
     ee >= 3 ~ 3,
-    .default = assign_missing("not_stated", "energy_exp_cat3", output_format)
+    .default = assign_missing("not_stated", "energy_exp_cat3")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===

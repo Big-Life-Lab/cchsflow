@@ -59,10 +59,11 @@ weekly consumption exceeds 15 drinks (males) / 10 drinks (females).
 }
 \details{
 Non-drinkers in the past year (\code{ALC_1} = 2) or past week
-(\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable).
+(\code{ALW_1} = 2) receive \code{haven::tagged_na("a")} (not applicable),
+whatever else is missing.
 Thresholds are exceeded strictly (e.g. 4+ drinks on a day for males).
 Missing-data handling follows the v3 3-step architecture with priority
-not applicable > not stated; out-of-range inputs receive the worksheet's
+not stated > not applicable; out-of-range inputs receive the worksheet's
 else rule.
 }
 \examples{

@@ -33,7 +33,7 @@ using the 5 tasks asked consistently across CCHS cycles.
 \details{
 Provides a graduated disability measure: 0 (independent) to
 5 (needs help with all tasks). Missing data in any item invalidates the
-score, with priority not applicable > not stated. See
+score, with priority not stated > not applicable. See
 \code{\link{assess_adl}} for the task list and cross-cycle notes.
 }
 \note{

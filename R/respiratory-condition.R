@@ -9,7 +9,7 @@
 #' (CCC_91B) are asked as separate questions. This function combines
 #' them into a single indicator: positive if either condition is
 #' reported. Missing-data handling follows the v3 3-step architecture
-#' with priority not applicable > not stated.
+#' with priority not stated > not applicable.
 #'
 #' @param CCC_91A Chronic bronchitis indicator (1 = yes, 2 = no).
 #' @param CCC_91B Emphysema or COPD indicator (1 = yes, 2 = no).
@@ -45,8 +45,8 @@ derive_CCC_091_2001to2003 <- function(CCC_91A, CCC_91B,
     a == 1 | b == 1 ~ 1L,
     a == 2 & b == 2 ~ 2L,
     any_missing(a, b) ~
-      get_priority_missing(a, b, output_format = output_format),
-    .default = assign_missing("not_stated", "CCC_091", output_format)
+      get_priority_missing(a, b),
+    .default = assign_missing("not_stated", "CCC_091")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===
@@ -68,7 +68,7 @@ derive_CCC_091_2001to2003 <- function(CCC_91A, CCC_91B,
 #' and COPD (CCC_91F) are asked as separate questions. This function
 #' combines them into a single indicator: positive if any condition is
 #' reported. Missing-data handling follows the v3 3-step architecture
-#' with priority not applicable > not stated.
+#' with priority not stated > not applicable.
 #'
 #' @param CCC_91A Chronic bronchitis indicator (1 = yes, 2 = no).
 #' @param CCC_91E Emphysema indicator (1 = yes, 2 = no).
@@ -107,8 +107,8 @@ derive_CCC_091_2005to2008 <- function(CCC_91A, CCC_91E, CCC_91F,
     a == 1 | e == 1 | f == 1 ~ 1L,
     a == 2 & e == 2 & f == 2 ~ 2L,
     any_missing(a, e, f) ~
-      get_priority_missing(a, e, f, output_format = output_format),
-    .default = assign_missing("not_stated", "CCC_091", output_format)
+      get_priority_missing(a, e, f),
+    .default = assign_missing("not_stated", "CCC_091")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===
@@ -136,7 +136,11 @@ derive_CCC_091_2005to2008 <- function(CCC_91A, CCC_91E, CCC_91F,
 #' variable convention. Source-agnostic: the worksheet routes
 #' DHHGAGE_cont (PUMF) or DHH_AGE (Master) to the age parameter.
 #' Missing-data handling follows the v3 3-step architecture with
-#' priority not applicable > not stated.
+#' priority not stated > not applicable.
+#'
+#' Ages of 96 to 99 count as real, because Master files hold exact ages. If
+#' DHHGAGE_cont still has Statistics Canada's codes, clean it first under its own
+#' name: \code{clean_variables(list(DHHGAGE_cont = age))}.
 #'
 #' @param age Continuous age variable (DHHGAGE_cont for PUMF, DHH_AGE for
 #'   Master).
@@ -163,21 +167,21 @@ derive_CCC_091_2005to2008 <- function(CCC_91A, CCC_91E, CCC_91F,
 categorize_CCC_091 <- function(age, CCC_091, output_format = "tagged_na") {
   # === STEP 1: DATA CLEANING ===
   cleaned <- clean_variables(vars = list(
-    DHHGAGE_cont = age,
+    DHH_AGE = age,
     CCC_091 = CCC_091
   ), output_format = "tagged_na")
 
-  a <- cleaned$DHHGAGE_cont
+  a <- cleaned$DHH_AGE
   c091 <- cleaned$CCC_091
 
   # === STEP 2: DOMAIN LOGIC ===
   result <- dplyr::case_when(
     any_missing(a, c091) ~
-      get_priority_missing(a, c091, output_format = output_format),
+      get_priority_missing(a, c091),
     a >= 35 & c091 == 1 ~ 1L,
     a < 35  & c091 == 1 ~ 2L,
     c091 == 2           ~ 3L,
-    .default = assign_missing("not_stated", "CCC_091_der", output_format)
+    .default = assign_missing("not_stated", "CCC_091_der")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===

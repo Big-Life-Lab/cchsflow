@@ -129,15 +129,15 @@ calculate_time_quit_smoking_complete <- function(SMKDSTY_cat5, SMK_10_gate,
   result <- dplyr::case_when(
     # Missing smoking status -> propagate
     any_missing(cleaned$SMKDSTY_cat5) ~
-      get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_cat5),
 
     # Never smoked -> not applicable
     cleaned$SMKDSTY_cat5 == 5L ~
-      assign_missing("not_applicable", "time_quit_smoking_complete", output_format),
+      assign_missing("not_applicable", "time_quit_smoking_complete"),
 
     # Current smokers (daily or occasional) -> not applicable
     cleaned$SMKDSTY_cat5 %in% c(1L, 2L) ~
-      assign_missing("not_applicable", "time_quit_smoking_complete", output_format),
+      assign_missing("not_applicable", "time_quit_smoking_complete"),
 
     # --- Pathway-aware logic ---
 
@@ -145,7 +145,7 @@ calculate_time_quit_smoking_complete <- function(SMKDSTY_cat5, SMK_10_gate,
     cleaned$SMKDSTY_cat5 == 4L & !any_missing(cleaned$SMK_06A_cont) ~
       cleaned$SMK_06A_cont,
     cleaned$SMKDSTY_cat5 == 4L & any_missing(cleaned$SMK_06A_cont) ~
-      get_priority_missing(cleaned$SMK_06A_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMK_06A_cont),
 
     # Former daily (cat5 == 3), direct quit (gate == 1) -> use SMK_09A_cont
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) &
@@ -153,7 +153,7 @@ calculate_time_quit_smoking_complete <- function(SMKDSTY_cat5, SMK_10_gate,
       cleaned$SMK_09A_cont,
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) &
       cleaned$SMK_10_gate == 1L & any_missing(cleaned$SMK_09A_cont) ~
-      get_priority_missing(cleaned$SMK_09A_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMK_09A_cont),
 
     # Former daily (cat5 == 3), gradual reducer (gate == 2) -> use SMK_10A_cont
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) &
@@ -161,17 +161,17 @@ calculate_time_quit_smoking_complete <- function(SMKDSTY_cat5, SMK_10_gate,
       cleaned$SMK_10A_cont,
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) &
       cleaned$SMK_10_gate == 2L & any_missing(cleaned$SMK_10A_cont) ~
-      get_priority_missing(cleaned$SMK_10A_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMK_10A_cont),
 
     # Former daily (cat5 == 3), no gate available -> use SMK_09A_cont as proxy
     cleaned$SMKDSTY_cat5 == 3L & any_missing(cleaned$SMK_10_gate) &
       !any_missing(cleaned$SMK_09A_cont) ~ cleaned$SMK_09A_cont,
     cleaned$SMKDSTY_cat5 == 3L & any_missing(cleaned$SMK_10_gate) &
       any_missing(cleaned$SMK_09A_cont) ~
-      get_priority_missing(cleaned$SMK_09A_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMK_09A_cont),
 
     # Default: not stated
-    .default = assign_missing("not_stated", "time_quit_smoking_complete", output_format)
+    .default = assign_missing("not_stated", "time_quit_smoking_complete")
   )
 
   # === STEP 3: OUTPUT CLEANING ===
@@ -248,19 +248,19 @@ calculate_time_quit_smoking_daily <- function(SMKDSTY_cat5, SMK_09A_cont,
   result <- dplyr::case_when(
     # Missing smoking status -> propagate
     any_missing(cleaned$SMKDSTY_cat5) ~
-      get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_cat5),
 
     # Never smoked -> not applicable
     cleaned$SMKDSTY_cat5 == 5L ~
-      assign_missing("not_applicable", "time_quit_smoking_daily", output_format),
+      assign_missing("not_applicable", "time_quit_smoking_daily"),
 
     # Current smokers (daily or occasional) -> not applicable
     cleaned$SMKDSTY_cat5 %in% c(1L, 2L) ~
-      assign_missing("not_applicable", "time_quit_smoking_daily", output_format),
+      assign_missing("not_applicable", "time_quit_smoking_daily"),
 
     # Former occasional only (never daily) -> not applicable
     cleaned$SMKDSTY_cat5 == 4L ~
-      assign_missing("not_applicable", "time_quit_smoking_daily", output_format),
+      assign_missing("not_applicable", "time_quit_smoking_daily"),
 
     # --- Former daily smokers (cat5 == 3) ---
 
@@ -274,10 +274,10 @@ calculate_time_quit_smoking_daily <- function(SMKDSTY_cat5, SMK_09A_cont,
 
     # Both missing -> propagate missing
     cleaned$SMKDSTY_cat5 == 3L ~
-      get_priority_missing(cleaned$SMK_09C, cleaned$SMK_09A_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMK_09C, cleaned$SMK_09A_cont),
 
     # Default: not stated
-    .default = assign_missing("not_stated", "time_quit_smoking_daily", output_format)
+    .default = assign_missing("not_stated", "time_quit_smoking_daily")
   )
 
   # === STEP 3: OUTPUT CLEANING ===
@@ -367,11 +367,11 @@ assess_quit_pathway <- function(SMKDSTY_cat5 = NULL, SMK_10_gate = NULL,
   result <- dplyr::case_when(
     # Missing data detection first
     any_missing(cleaned$SMKDSTY_cat5) ~
-      get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_cat5),
 
     # Current or never smokers -> not applicable
     cleaned$SMKDSTY_cat5 %in% c(1L, 2L, 5L) ~
-      assign_missing("not_applicable", "quit_pathway", output_format),
+      assign_missing("not_applicable", "quit_pathway"),
 
     # Former occasional (never smoked daily) -> pathway 3
     cleaned$SMKDSTY_cat5 == 4L ~ 3L,
@@ -380,10 +380,10 @@ assess_quit_pathway <- function(SMKDSTY_cat5 = NULL, SMK_10_gate = NULL,
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) & cleaned$SMK_10_gate == 1L ~ 1L,  # Direct quit
     cleaned$SMKDSTY_cat5 == 3L & !any_missing(cleaned$SMK_10_gate) & cleaned$SMK_10_gate == 2L ~ 2L,  # Gradual reducer
     cleaned$SMKDSTY_cat5 == 3L & any_missing(cleaned$SMK_10_gate) ~
-      assign_missing("not_stated", "quit_pathway", output_format),  # 2001 or missing gate
+      assign_missing("not_stated", "quit_pathway"),  # 2001 or missing gate
 
     # Default: unknown
-    .default = assign_missing("not_stated", "quit_pathway", output_format)
+    .default = assign_missing("not_stated", "quit_pathway")
   )
 
   # === STEP 3: OUTPUT CLEANING ===

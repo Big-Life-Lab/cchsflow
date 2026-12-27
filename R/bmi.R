@@ -30,7 +30,7 @@ BMI_CORRECTION_FEMALE <- list(intercept = -0.12374, slope = 1.05129)
 #'
 #' Missing-data handling follows the v3 3-step architecture: input codes
 #' are converted using variable_details.csv metadata, with priority
-#' not applicable > not stated. Out-of-range inputs receive the
+#' not stated > not applicable. Out-of-range inputs receive the
 #' worksheet's else rule.
 #'
 #' @param height_m Height in metres.
@@ -70,9 +70,9 @@ calculate_bmi <- function(height_m, weight_kg, output_format = "tagged_na") {
   # Step 2: Domain logic
   result <- dplyr::case_when(
     any_missing(ht, wt) ~
-      get_priority_missing(ht, wt, output_format = output_format),
+      get_priority_missing(ht, wt),
     ht <= 0 ~
-      assign_missing("not_stated", "HWTGBMI_der", output_format),
+      assign_missing("not_stated", "HWTGBMI_der"),
     .default = wt / (ht^2)
   )
 
@@ -100,7 +100,7 @@ calculate_bmi <- function(height_m, weight_kg, output_format = "tagged_na") {
 #' This function is source-agnostic. The worksheet routes HWTGHTM / HWTGWTK
 #' (PUMF, grouped) or HWTDHTM / HWTDWTK (Master, continuous) to the same
 #' height_m / weight_kg parameters. Missing-data handling follows the v3
-#' 3-step architecture with priority not applicable > not stated.
+#' 3-step architecture with priority not stated > not applicable.
 #'
 #' @param sex Sex (1 = male, 2 = female). CCHS missing codes (6-9) are
 #'   handled automatically.
@@ -142,7 +142,7 @@ adjust_bmi <- function(sex, height_m, weight_kg,
   # Calculate raw BMI for valid height/weight (internal, no output cleaning)
   raw_bmi <- dplyr::case_when(
     any_missing(ht, wt) ~
-      get_priority_missing(ht, wt, output_format = "tagged_na"),
+      get_priority_missing(ht, wt),
     ht <= 0 ~ haven::tagged_na("b"),
     .default = wt / (ht^2)
   )
@@ -150,14 +150,14 @@ adjust_bmi <- function(sex, height_m, weight_kg,
   # Step 2: Apply sex-specific correction
   result <- dplyr::case_when(
     any_missing(raw_bmi) ~
-      get_priority_missing(raw_bmi, s, output_format = output_format),
+      get_priority_missing(raw_bmi, s),
     any_missing(s) ~
-      get_priority_missing(s, output_format = output_format),
+      get_priority_missing(s),
     s == 1 ~
       BMI_CORRECTION_MALE$intercept + BMI_CORRECTION_MALE$slope * raw_bmi,
     s == 2 ~
       BMI_CORRECTION_FEMALE$intercept + BMI_CORRECTION_FEMALE$slope * raw_bmi,
-    .default = assign_missing("not_stated", "HWTGCOR_der", output_format)
+    .default = assign_missing("not_stated", "HWTGCOR_der")
   )
 
   # Step 3: Clean output
@@ -183,7 +183,7 @@ adjust_bmi <- function(sex, height_m, weight_kg,
 #' This function accepts BMI from any source. The worksheet routes
 #' HWTGBMI_der (PUMF) or HWTDBMI_der (Master) to the same bmi parameter.
 #' Missing-data handling follows the v3 3-step architecture with priority
-#' not applicable > not stated.
+#' not stated > not applicable.
 #'
 #' @param bmi Continuous BMI value (from \code{\link{calculate_bmi}} or any
 #'   source).
@@ -217,12 +217,12 @@ categorize_bmi <- function(bmi, output_format = "tagged_na") {
   # Step 2: WHO category boundaries
   result <- dplyr::case_when(
     any_missing(b) ~
-      get_priority_missing(b, output_format = output_format),
+      get_priority_missing(b),
     b < 18.5 ~ 1L,
     b < 25.0 ~ 2L,
     b < 30.0 ~ 3L,
     b >= 30.0 ~ 4L,
-    .default = assign_missing("not_stated", "HWTGBMI_der_cat4", output_format)
+    .default = assign_missing("not_stated", "HWTGBMI_der_cat4")
   )
 
   # Step 3: Clean output

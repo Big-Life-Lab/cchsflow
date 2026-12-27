@@ -113,7 +113,7 @@ calculate_cigs_per_day <- function(SMKDSTY_original = NULL,
   result <- dplyr::case_when(
     # Handle missing status first
     any_missing(cleaned$SMKDSTY_original) ~
-      get_priority_missing(cleaned$SMKDSTY_original, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_original),
 
     # Status 1: Current daily smoker - use SMK_204
     cleaned$SMKDSTY_original == 1 ~ cleaned$SMK_204,
@@ -126,10 +126,10 @@ calculate_cigs_per_day <- function(SMKDSTY_original = NULL,
 
     # Status 3, 5, 6: Never-daily smokers - not applicable
     cleaned$SMKDSTY_original %in% c(3, 5, 6) ~
-      assign_missing("not_applicable", "cigs_per_day", output_format),
+      assign_missing("not_applicable", "cigs_per_day"),
 
     # Default: missing
-    .default = assign_missing("not_stated", "cigs_per_day", output_format)
+    .default = assign_missing("not_stated", "cigs_per_day")
   )
 
   # === STEP 3: OUTPUT CLEANING ===

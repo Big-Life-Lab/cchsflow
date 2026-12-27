@@ -111,7 +111,7 @@ calculate_my_branched_var <- function(status, gate, source_a, source_b,
 
     # Universe: not applicable to current/never smokers
     cleaned$status %in% c(1, 2, 3, 6) ~
-      assign_missing("not_applicable", "my_branched_var", output_format),
+      assign_missing("not_applicable", "my_branched_var"),
 
     # Master priority: exact value available → use it
     !any_missing(cleaned$source_master) ~ cleaned$source_master,
