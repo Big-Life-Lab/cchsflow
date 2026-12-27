@@ -35,7 +35,7 @@ In CCHS 2005-2008, chronic bronchitis (CCC_91A), emphysema (CCC_91E),
 and COPD (CCC_91F) are asked as separate questions. This function
 combines them into a single indicator: positive if any condition is
 reported. Missing-data handling follows the v3 3-step architecture
-with priority not applicable > not stated.
+with priority not stated > not applicable.
 }
 \examples{
 # Scalar

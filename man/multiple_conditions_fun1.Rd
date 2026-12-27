@@ -42,7 +42,8 @@ not have arthritis or rheumatism)}
 \value{
 A categorical variable indicating the number of chronic conditions
  a respondent has. Respondents with 5 or more conditions are grouped in the
- "5+" category.
+ "5+" category. If any answer is missing, the number is "NA(b)" (not stated). It is
+ "NA(a)" (not applicable) if every question was skipped.
 }
 \description{
 This function generates a derived variable (number_conditions)

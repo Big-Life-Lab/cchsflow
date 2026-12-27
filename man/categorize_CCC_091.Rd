@@ -33,7 +33,11 @@ disease. The age-35 cutpoint follows the original CCHS derived
 variable convention. Source-agnostic: the worksheet routes
 DHHGAGE_cont (PUMF) or DHH_AGE (Master) to the age parameter.
 Missing-data handling follows the v3 3-step architecture with
-priority not applicable > not stated.
+priority not stated > not applicable.
+
+Ages of 96 to 99 count as real, because Master files hold exact ages. If
+DHHGAGE_cont still has Statistics Canada's codes, clean it first under its own
+name: \code{clean_variables(list(DHHGAGE_cont = age))}.
 }
 \examples{
 # Scalar

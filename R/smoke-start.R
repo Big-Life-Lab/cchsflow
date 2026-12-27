@@ -183,15 +183,15 @@ calculate_SMKG203_cont <- function(SMK_005, SMKG040_cont, output_format = "tagge
   result <- dplyr::case_when(
     # Missing gate variable — propagate
     any_missing(cleaned$SMK_005) ~
-      get_priority_missing(cleaned$SMK_005, output_format = output_format),
+      get_priority_missing(cleaned$SMK_005),
 
     # Domain logic: Filter by SMK_005 = 1 (daily smokers)
     cleaned$SMK_005 == 1 & !any_missing(cleaned$SMKG040_cont) ~ cleaned$SMKG040_cont,
     cleaned$SMK_005 == 1 & any_missing(cleaned$SMKG040_cont) ~
-      get_priority_missing(cleaned$SMKG040_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMKG040_cont),
 
     # Non-daily smokers get missing value (not applicable)
-    .default = assign_missing("not_applicable", "SMKG203_cont", output_format)
+    .default = assign_missing("not_applicable", "SMKG203_cont")
   )
   
   # === STEP 3: OUTPUT CLEANING ===
@@ -294,15 +294,15 @@ calculate_SMKG207_cont <- function(SMK_030, SMKG040_cont, output_format = "tagge
   result <- dplyr::case_when(
     # Missing gate variable — propagate
     any_missing(cleaned$SMK_030) ~
-      get_priority_missing(cleaned$SMK_030, output_format = output_format),
+      get_priority_missing(cleaned$SMK_030),
 
     # Domain logic: Filter by SMK_030 = 1 (former daily smokers)
     cleaned$SMK_030 == 1 & !any_missing(cleaned$SMKG040_cont) ~ cleaned$SMKG040_cont,
     cleaned$SMK_030 == 1 & any_missing(cleaned$SMKG040_cont) ~
-      get_priority_missing(cleaned$SMKG040_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMKG040_cont),
 
     # Non-former daily smokers get missing value (not applicable)
-    .default = assign_missing("not_applicable", "SMKG207_cont", output_format)
+    .default = assign_missing("not_applicable", "SMKG207_cont")
   )
   
   # === STEP 3: OUTPUT CLEANING ===
@@ -371,14 +371,14 @@ calculate_SMKG040_cont <- function(SMKG203_cont, SMKG207_cont, output_format = "
   result <- dplyr::case_when(
     # If both inputs are missing, get priority missing value
     any_missing(cleaned$SMKG203_cont) & any_missing(cleaned$SMKG207_cont) ~ 
-      get_priority_missing(cleaned$SMKG203_cont, cleaned$SMKG207_cont, output_format = output_format),
+      get_priority_missing(cleaned$SMKG203_cont, cleaned$SMKG207_cont),
     
     # Domain logic: Use whichever has valid data (mutually exclusive in real data)
     !any_missing(cleaned$SMKG203_cont) ~ cleaned$SMKG203_cont,  # Daily smokers
     !any_missing(cleaned$SMKG207_cont) ~ cleaned$SMKG207_cont,  # Former daily smokers
     
     # Fallback: not applicable (shouldn't reach here with proper inputs)
-    .default = assign_missing("not_applicable", "SMKG040_cont", output_format)
+    .default = assign_missing("not_applicable", "SMKG040_cont")
   )
   
   # === STEP 3: OUTPUT CLEANING ===

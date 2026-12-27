@@ -194,16 +194,15 @@ test_that("score_adl() handles string NA inputs", {
 })
 
 test_that("score_adl() handles tagged_na inputs correctly", {
-  # Not applicable should take priority
   result_na_a <- score_adl(haven::tagged_na("a"), 1, 1, 1, 1)
   expect_equal(result_na_a, "NA(a)")
 
   result_na_b <- score_adl(1, haven::tagged_na("b"), 1, 1, 1)
   expect_equal(result_na_b, "NA(b)")
 
-  # Not applicable takes priority over missing
+  # A question without an answer takes priority over a skipped one
   result_mixed <- score_adl(haven::tagged_na("a"), haven::tagged_na("b"), 1, 1, 1)
-  expect_equal(result_mixed, "NA(a)")
+  expect_equal(result_mixed, "NA(b)")
 })
 
 test_that("score_adl() handles out of range inputs correctly", {

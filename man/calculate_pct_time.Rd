@@ -36,8 +36,13 @@ Source-agnostic: the worksheet routes DHHGAGE_cont / SDCGCBG /
 SDCGRES_cont (PUMF) or DHH_AGE / SDCGCB / SDCDRES (Master) to the
 same semantic parameters. Values outside 0-100 (indicating
 inconsistent inputs) are recoded to not stated. Missing-data handling
-follows the v3 3-step architecture with priority not applicable > not
-stated.
+follows the v3 3-step architecture with priority not stated > not
+applicable.
+
+Master files hold exact values, so 96 to 99 count as ages, and 6 to 9 as years
+in Canada. If DHHGAGE_cont or SDCGRES_cont still has Statistics Canada's codes,
+clean it first under its own name:
+\code{clean_variables(list(SDCGRES_cont = years))}.
 }
 \examples{
 # Scalar

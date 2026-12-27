@@ -36,7 +36,7 @@ priority over SMK_06A_cont (former occasional). Current smokers and
 never smokers receive tagged_na("a") upstream via the worksheet.
 When both inputs are missing, propagates the highest-priority missing
 type. Missing-data handling follows the v3 3-step architecture with
-priority not applicable > not stated.
+priority not stated > not applicable.
 }
 \examples{
 # Scalar: former daily smoker

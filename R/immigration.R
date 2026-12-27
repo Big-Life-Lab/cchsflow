@@ -49,12 +49,16 @@ categorize_immigration <- function(immigrant_status, born_canada, ethnicity,
   # validation would reject valid Master values. Missing detection uses
   # direct tagged_na checks instead.
 
-  suppressWarnings({
-    immigrant_status <- as.numeric(immigrant_status)
-    born_canada <- as.numeric(born_canada)
-    ethnicity <- as.numeric(ethnicity)
-    years <- as.numeric(years)
-  })
+  # rec_with_table() passes text and factors. as.numeric() would lose "NA(a)" and
+  # "NA(b)", and give the position of a factor level instead of its label.
+  to_number <- function(x) {
+    if (is.factor(x) || is.character(x)) x <- coerce_cchs_label_strings(as.character(x))
+    as.double(x)
+  }
+  immigrant_status <- to_number(immigrant_status)
+  born_canada <- to_number(born_canada)
+  ethnicity <- to_number(ethnicity)
+  years <- to_number(years)
 
   result <- dplyr::case_when(
     # Canada-born (non-immigrant): years not consulted
@@ -69,12 +73,21 @@ categorize_immigration <- function(immigrant_status, born_canada, ethnicity,
     # Non-immigrant, born outside Canada
     immigrant_status == 2 & born_canada == 2 & ethnicity == 1 ~ 7L,  # White
     immigrant_status == 2 & born_canada == 2 & ethnicity >  1 ~ 8L,  # VM
-    # NA(a) propagation
+    # A question without an answer comes before a skipped one
+    haven::is_tagged_na(immigrant_status, "b") |
+      haven::is_tagged_na(born_canada, "b") |
+      haven::is_tagged_na(ethnicity, "b") |
+      haven::is_tagged_na(years, "b") ~ haven::tagged_na("b"),
     haven::is_tagged_na(immigrant_status, "a") |
       haven::is_tagged_na(born_canada, "a") |
       haven::is_tagged_na(ethnicity, "a") |
       haven::is_tagged_na(years, "a") ~ haven::tagged_na("a"),
     TRUE ~ haven::tagged_na("b")
   )
-  prep_cat_output(result)
+
+  output_cleaned <- clean_variables(vars = list(
+    immigration_der = result
+  ), output_format = output_format)
+
+  prep_cat_output(output_cleaned$immigration_der)
 }

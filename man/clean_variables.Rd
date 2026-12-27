@@ -2,41 +2,46 @@
 % Please edit documentation in R/clean-variables.R
 \name{clean_variables}
 \alias{clean_variables}
-\title{Variable Cleaning with Output Format Control}
+\title{Clean variables before or after a calculation}
 \usage{
 clean_variables(vars, output_format = "tagged_na", check_length = TRUE)
 }
 \arguments{
-\item{vars}{Named list of variables to clean}
+\item{vars}{Named list of variables. The names must be in variable_details.csv.}
 
-\item{output_format}{Character. Output format ("tagged_na" or "original")}
+\item{output_format}{"tagged_na" (default) returns NA(a) for not applicable and
+NA(b) for don't know, refusal, and not stated. "original" returns Statistics
+Canada's codes: each code as it was in the data, and the variable's code for
+not applicable or not stated where the data had none.}
 
-\item{check_length}{Logical. Whether to validate all variables have same length (default TRUE)}
+\item{check_length}{Stop if the variables have different lengths (default TRUE).}
 }
 \value{
-Named list with cleaned variables ready for Step 2 domain logic
+Named list of cleaned variables.
 }
 \description{
-Preprocessing function that converts raw missing codes to detectable format
-while preserving output format choice. Uses Level 4 pattern detection to
-handle mixed missing code patterns (6,7,8,9 OR 996,997,998,999).
+Uses the rules in variable_details.csv to find missing answers, and values that
+are out of range.
+}
+\details{
+A value is missing if it is one of the variable's codes, or a label such as
+"NA(a)" or "Not stated". The numbers 996 to 999 are codes for every variable that
+has no real values that high.
+
+If the worksheet lists every real value, any other value becomes not stated. The
+worksheet does not do so for midpoints of groups, or for most calculated variables.
+
+The rules of all surveys are used together, because a derived function is not told
+which survey the data come from. If a number is a code in one survey and a real
+value in another, 6 to 9 count as values. Higher numbers are read the way that most
+surveys use them.
 }
 \examples{
-# PUMF data with single-digit codes
-clean_variables(vars = list(height = c(1.75, 6, 7)), output_format = "tagged_na")
+# Cigarettes a day, with the codes for valid skip, don't know, and not stated
+cigarettes <- c(10, 996, 997, 999)
+clean_variables(list(SMK_204 = cigarettes))
+clean_variables(list(SMK_204 = cigarettes), output_format = "original")
 
-# Master data with triple-digit codes  
-clean_variables(vars = list(height = c(1.75, 996, 997)), output_format = "original")
-
-# Multiple variables with automatic length validation
-clean_variables(vars = list(
-  height = c(1.75, 1.80, 999), 
-  weight = c(70, 997, 85)
-), output_format = "tagged_na")
-
-# Disable length validation when needed
-clean_variables(vars = list(
-  var1 = c(1, 2), 
-  var2 = c(3, 4, 5)
-), output_format = "tagged_na", check_length = FALSE)
+# The code depends on the variable. Height uses 9.996 to 9.999
+clean_variables(list(HWTGHTM = c(1.75, 9.996, 9.999), SMK_204 = c(10, 996, 999)))
 }

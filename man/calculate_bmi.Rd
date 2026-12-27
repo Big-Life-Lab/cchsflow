@@ -33,7 +33,7 @@ difference comes from the input variables.
 
 Missing-data handling follows the v3 3-step architecture: input codes
 are converted using variable_details.csv metadata, with priority
-not applicable > not stated. Out-of-range inputs receive the
+not stated > not applicable. Out-of-range inputs receive the
 worksheet's else rule.
 }
 \examples{

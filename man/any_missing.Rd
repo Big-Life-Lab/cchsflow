@@ -2,31 +2,28 @@
 % Please edit documentation in R/missing-data-functions.R
 \name{any_missing}
 \alias{any_missing}
-\title{Universal Missing Data Detection (Level 1-4 Integrated)}
+\title{Find missing values}
 \usage{
 any_missing(..., auto_detect = TRUE, output_format = "tagged_na")
 }
 \arguments{
-\item{...}{Variables to check for missing data}
+\item{...}{Variables to check. Any NA counts as missing, tagged or not.}
 
-\item{auto_detect}{Logical. Auto-detect patterns from metadata (default TRUE)}
+\item{auto_detect}{If TRUE (default), the numbers 996 to 999, 999.6 to 999.9, and
+999.96 to 999.99 also count as missing, so that the function works on uncleaned
+data. Use FALSE for a cleaned quantity that can really reach 996, such as
+minutes in a week.}
 
-\item{output_format}{Character. Output format control ("tagged_na", "original")}
+\item{output_format}{No longer used. It is accepted so that older code still runs.}
 }
 \value{
-Logical vector indicating missing data presence
+Logical vector, as long as the longest variable.
 }
 \description{
-Detects missing data across any survey type using Level 4's pattern extraction
-and configurable priority rules. Works element-wise with dplyr::case_when().
+Says which elements are missing in at least one of the variables. Use it after
+\code{\link{clean_variables}}, in \code{dplyr::case_when()}.
 }
 \examples{
-# Universal usage (works with any survey)
-\dontrun{
-result <- dplyr::case_when(
-  any_missing(var1, var2) ~ get_priority_missing(var1, var2),
-  # ... domain logic
-)
-}
+any_missing(c(1, 2, haven::tagged_na("a")), c(1, 999, 3))
 
 }

@@ -324,8 +324,7 @@ calculate_SMKDSTY_cat6 <- function(SMK_005 = NULL, SMK_030 = NULL, SMK_01A = NUL
   SMKDSTY_cat6_result <- dplyr::case_when(
     # Handle missing SMK_005 first (primary decision variable)
     any_missing(cleaned$SMK_005) ~
-      get_priority_missing(cleaned$SMK_005, cleaned$SMK_030, cleaned$SMK_01A,
-                           output_format = output_format),
+      get_priority_missing(cleaned$SMK_005, cleaned$SMK_030, cleaned$SMK_01A),
 
     # Category 1: Daily smoker
     cleaned$SMK_005 == 1 ~ 1L,
@@ -347,8 +346,7 @@ calculate_SMKDSTY_cat6 <- function(SMK_005 = NULL, SMK_030 = NULL, SMK_01A = NUL
     cleaned$SMK_005 == 3 & cleaned$SMK_01A == 2 ~ 6L,
 
     # Handle remaining missing combinations
-    .default = get_priority_missing(cleaned$SMK_005, cleaned$SMK_030, cleaned$SMK_01A,
-                                   output_format = output_format)
+    .default = get_priority_missing(cleaned$SMK_005, cleaned$SMK_030, cleaned$SMK_01A)
   )
 
   # === STEP 3: Clean output using derived variable bounds ===
@@ -445,26 +443,26 @@ calculate_smoke_simple <- function(SMKDSTY_cat5 = NULL, time_quit_smoking = NULL
   # Nested helper: derive current smoker status (0/1 from SMKDSTY_cat5)
   current_smoker <- dplyr::case_when(
     any_missing(cleaned$SMKDSTY_cat5) ~ 
-      get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_cat5),
     cleaned$SMKDSTY_cat5 %in% c(1, 2) ~ 1L,     # Daily (1) + Occasional (2) = Current (1)
     cleaned$SMKDSTY_cat5 %in% c(3, 4, 5) ~ 0L,  # Former daily (3) + Former occasional (4) + Never (5) = Not current (0)
-    .default = get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format)
+    .default = get_priority_missing(cleaned$SMKDSTY_cat5)
   )
   
   # Nested helper: derive ever smoker status (0/1 from SMKDSTY_cat5)
   ever_smoker <- dplyr::case_when(
     any_missing(cleaned$SMKDSTY_cat5) ~ 
-      get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format),
+      get_priority_missing(cleaned$SMKDSTY_cat5),
     cleaned$SMKDSTY_cat5 %in% c(1, 2, 3, 4) ~ 1L, # Daily (1) + Occasional (2) + Former daily (3) + Former occasional (4) = Ever smoked (1)
     cleaned$SMKDSTY_cat5 == 5 ~ 0L,                # Never (5) = Never smoked (0)
-    .default = get_priority_missing(cleaned$SMKDSTY_cat5, output_format = output_format)
+    .default = get_priority_missing(cleaned$SMKDSTY_cat5)
   )
   
   # Main smoke_simple logic - adapted from legacy lines 162-174
   smoke_simple_result <- dplyr::case_when(
     # Handle primary missing data first
     any_missing(current_smoker) | any_missing(ever_smoker) ~
-      get_priority_missing(current_smoker, ever_smoker, output_format = output_format),
+      get_priority_missing(current_smoker, ever_smoker),
     
     # Category 0: Non-smoker (never smoked)
     current_smoker == 0 & ever_smoker == 0 ~ 0L,
@@ -481,8 +479,7 @@ calculate_smoke_simple <- function(SMKDSTY_cat5 = NULL, time_quit_smoking = NULL
     current_smoker == 0 & ever_smoker == 1 & !any_missing(cleaned$time_quit_smoking) & cleaned$time_quit_smoking > 5 ~ 3L,
     
     # Handle remaining missing combinations (especially missing time_quit_smoking for former smokers)
-    .default = get_priority_missing(cleaned$SMKDSTY_cat5, cleaned$time_quit_smoking, 
-                                   output_format = output_format)
+    .default = get_priority_missing(cleaned$SMKDSTY_cat5, cleaned$time_quit_smoking)
   )
   
   # === STEP 3: Clean output using derived variable bounds ===

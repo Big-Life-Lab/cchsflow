@@ -47,7 +47,7 @@ is ordered by priority: post-secondary graduation first, then some
 post-secondary, then secondary graduation, then less than secondary.
 EHG2_01 missing does not block derivation when EHG2_02/03/04 are
 valid. Missing-data handling follows the v3 3-step architecture with
-priority not applicable > not stated.
+priority not stated > not applicable.
 }
 \examples{
 # Scalar

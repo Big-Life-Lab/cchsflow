@@ -10,8 +10,6 @@
 # - get_variable_details() - Access variable_details.csv (multiple rows per variable)
 #
 # USED BY LEVEL 4+ FUNCTIONS:
-# - get_missing_pattern() (uses get_variable_details)
-# - Session cache functions (use get_variable_details)
 # - Missing data processing functions
 #
 # DEVELOPMENT STATUS: Level 3 worksheet getter functions  

@@ -26,7 +26,7 @@ equal-width intervals (0-10, 11-20, ..., 91-100).
 Each 10-percentage-point band maps to an integer code 1-10. This
 provides a standard grouping for cross-tabulation and modelling.
 Missing-data handling follows the v3 3-step architecture with priority
-not applicable > not stated.
+not stated > not applicable.
 }
 \examples{
 # Scalar

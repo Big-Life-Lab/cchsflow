@@ -77,7 +77,12 @@ are not stated still gets a missing value.
 
 Missing-data handling follows the v3 3-step architecture: input codes
 are converted using variable_details.csv metadata, with priority
-not applicable > not stated.
+not stated > not applicable. The reason comes from the questions for the
+person's age, because the other questions never apply to them.
+
+Ages of 96 to 99 count as real, because Master files hold exact ages. If
+DHHGAGE_cont still has Statistics Canada's codes, clean it first under its own
+name: \code{clean_variables(list(DHHGAGE_cont = age))}.
 }
 \examples{
 # Scalar (adult, 25 years old)

@@ -32,7 +32,7 @@ Uses the standard WHO adult BMI classification (WHO, 2000):
 This function accepts BMI from any source. The worksheet routes
 HWTGBMI_der (PUMF) or HWTDBMI_der (Master) to the same bmi parameter.
 Missing-data handling follows the v3 3-step architecture with priority
-not applicable > not stated.
+not stated > not applicable.
 }
 \examples{
 # Scalar

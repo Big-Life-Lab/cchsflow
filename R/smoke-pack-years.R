@@ -45,6 +45,10 @@
 #' receive 0. PUMF estimates carry roughly 15-20% relative error
 #' versus Master due to midpoint imputation and capped intensity.
 #'
+#' Ages of 96 to 99 count as real, because Master files hold exact ages. If
+#' DHHGAGE_cont still has Statistics Canada's codes, clean it first under its own
+#' name: \code{clean_variables(list(DHHGAGE_cont = age))}.
+#'
 #' @param smoking_status Numeric. 6-category smoking status
 #'   (1 = daily, 2 = occasional former daily, 3 = occasional never
 #'   daily, 4 = former daily, 5 = former occasional, 6 = never).
@@ -114,28 +118,29 @@ calculate_pack_years <- function(smoking_status,
   smoked_100_lifetime <- optional$smoked_100_lifetime
 
   # === STEP 1: DATA CLEANING ===
-  # List names must match variable_details.csv for pattern lookup.
-  # Age uses DHHGAGE_cont for PUMF and DHH_AGE for Master — both have
-  # identical missing codes (96=NA::a) so DHHGAGE_cont works for either.
-  cleaned_raw <- clean_variables(vars = list(
+  # The names are the ones in variable_details.csv, which lists the missing codes
+  # and real values. DHH_AGE works for both PUMF and Master: ages of 96 to 99 are
+  # real, and the missing codes are 996 to 999.
+  cleaned <- clean_variables(vars = list(
     SMKDSTY_original = smoking_status,
-    DHHGAGE_cont = age,
+    DHH_AGE = age,
     age_start_smoking = age_start_smoking,
     cigs_per_day = cigs_per_day,
     time_quit_smoking = time_quit_smoking,
-    cigs_occasional = cigs_occasional,
-    days_per_month = days_per_month,
+    SMK_05B = cigs_occasional,
+    SMK_05C = days_per_month,
     age_first_cigarette = age_first_cigarette,
     smoked_100_lifetime = smoked_100_lifetime
   ), output_format = "tagged_na")
 
   # Map worksheet names to semantic names for core logic
-  cleaned <- cleaned_raw
-  cleaned$smoking_status <- cleaned_raw$SMKDSTY_original
-  cleaned$age <- cleaned_raw$DHHGAGE_cont
+  cleaned$smoking_status <- cleaned$SMKDSTY_original
+  cleaned$age <- cleaned$DHH_AGE
+  cleaned$cigs_occasional <- cleaned$SMK_05B
+  cleaned$days_per_month <- cleaned$SMK_05C
 
   # === STEP 2: CORE CALCULATION ===
-  result <- .calculate_pack_years_core(cleaned, output_format)
+  result <- .calculate_pack_years_core(cleaned)
 
   # === STEP 3: OUTPUT VALIDATION ===
   output_cleaned <- clean_variables(vars = list(
@@ -197,13 +202,13 @@ calculate_pack_years_categorical <- function(pack_years_der,
   # === STEP 2: CATEGORISATION ===
   result <- dplyr::case_when(
     any_missing(py) ~
-      get_priority_missing(py, output_format = output_format),
+      get_priority_missing(py),
     py == 0                       ~ 0,
     py > 0  & py < breaks[2]     ~ 1,
     py >= breaks[2] & py < breaks[3] ~ 2,
     py >= breaks[3] & py < breaks[4] ~ 3,
     py >= breaks[4]               ~ 4,
-    .default = assign_missing("not_stated", "pack_years_cat", output_format)
+    .default = assign_missing("not_stated", "pack_years_cat")
   )
 
   # === STEP 3: OUTPUT VALIDATION ===
@@ -225,10 +230,9 @@ calculate_pack_years_categorical <- function(pack_years_der,
 #' calculation. Source-agnostic — works with cleaned semantic variables.
 #'
 #' @param cleaned_vars List of cleaned variables from clean_variables().
-#' @param output_format Character. Output format for missing values
 #' @return Numeric vector with pack-years values
 #' @noRd
-.calculate_pack_years_core <- function(cleaned_vars, output_format = "tagged_na") {
+.calculate_pack_years_core <- function(cleaned_vars) {
 
   # Extract semantic variables
   status <- cleaned_vars$smoking_status
@@ -245,7 +249,18 @@ calculate_pack_years_categorical <- function(pack_years_der,
   result <- dplyr::case_when(
     # Missing data detection and priority processing
     any_missing(status, age) ~
-      get_priority_missing(status, age, output_format = output_format),
+      get_priority_missing(status, age),
+
+    # Each status needs its own questions. Without this step, arithmetic on two missing
+    # values would keep the reason of either one
+    status == 1 & any_missing(age_started, cpd) ~
+      get_priority_missing(age_started, cpd),
+    status == 2 & any_missing(age_started, cpd, time_quit, cigs_occ, days_month) ~
+      get_priority_missing(age_started, cpd, time_quit, cigs_occ, days_month),
+    status == 3 & any_missing(cigs_occ, days_month, age_first_cig) ~
+      get_priority_missing(cigs_occ, days_month, age_first_cig),
+    status == 4 & any_missing(age_started, cpd, time_quit) ~
+      get_priority_missing(age_started, cpd, time_quit),
 
     # 1 - Daily smokers: (age - age_started) * (cigs_per_day / 20)
     status == 1 ~ pmax(
@@ -277,7 +292,7 @@ calculate_pack_years_categorical <- function(pack_years_der,
     status == 6 ~ 0.0,
 
     # Default
-    .default = assign_missing("not_stated", "pack_years_der", output_format)
+    .default = assign_missing("not_stated", "pack_years_der")
   )
 
   return(result)

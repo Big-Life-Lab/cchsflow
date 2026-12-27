@@ -13,7 +13,7 @@ Named list parsed from the YAML schema.
 Loads the machine-actionable CCHS missing-data pattern
   definitions (inst/metadata/schemas/cchs/cchs_missing_data.yaml): the
   single/double/triple-digit code families with their decimal-era
-  variants and the not-applicable-over-missing priority hierarchy.
+  variants and the missing-over-not-applicable priority hierarchy.
 
   Consumers read the normative blocks only (`pattern_definitions` and
   `transformation_rules$na_category_definitions`); the file's

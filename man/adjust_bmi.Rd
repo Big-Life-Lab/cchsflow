@@ -36,7 +36,7 @@ Female: -0.12374 + 1.05129 * BMI.
 This function is source-agnostic. The worksheet routes HWTGHTM / HWTGWTK
 (PUMF, grouped) or HWTDHTM / HWTDWTK (Master, continuous) to the same
 height_m / weight_kg parameters. Missing-data handling follows the v3
-3-step architecture with priority not applicable > not stated.
+3-step architecture with priority not stated > not applicable.
 }
 \examples{
 # Scalar

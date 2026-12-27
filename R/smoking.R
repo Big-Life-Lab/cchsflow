@@ -852,7 +852,7 @@ calculate_SMKG207_from_combined <- function(SMK_005, SMK_030, SMK_040) {
 #' never smokers receive tagged_na("a") upstream via the worksheet.
 #' When both inputs are missing, propagates the highest-priority missing
 #' type. Missing-data handling follows the v3 3-step architecture with
-#' priority not applicable > not stated.
+#' priority not stated > not applicable.
 #'
 #' @param SMK_09A_cont Numeric. Years since stopped daily smoking
 #'   (from worksheet midpoint recode). NULL if not available.
@@ -900,8 +900,7 @@ calculate_time_quit_smoking <- function(SMK_09A_cont = NULL, SMK_06A_cont = NULL
     # Priority 2: occasional cessation time available
     !any_missing(cleaned$SMK_06A_cont) ~ cleaned$SMK_06A_cont,
     # Both missing — propagate with priority
-    .default = get_priority_missing(cleaned$SMK_09A_cont, cleaned$SMK_06A_cont,
-                                     output_format = output_format)
+    .default = get_priority_missing(cleaned$SMK_09A_cont, cleaned$SMK_06A_cont)
   )
 
   # === STEP 3: OUTPUT VALIDATION ===

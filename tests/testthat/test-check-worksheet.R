@@ -473,14 +473,12 @@ test_that("the fallback pattern comes from the CCHS missing-data schema", {
                   %in% pat$na_b_codes))
 })
 
-test_that("priority rules resolve from the schema without a fallback warning", {
-  # Clear the session cache so load_priority_rules() re-resolves
-  rm(list = ls(envir = cchsflow:::.priority_rules_cache),
-     envir = cchsflow:::.priority_rules_cache)
-  expect_no_warning(rules <- cchsflow:::load_priority_rules())
-  expect_equal(rules$na_a, 1)
-  expect_equal(rules$na_b, 2)
-  # Behavioural check: not applicable wins over missing
+test_that("get_priority_missing() follows the priority in the schema", {
+  for (width in load_cchs_missing_data()$pattern_definitions$patterns) {
+    reasons <- names(width$priority_hierarchy)
+    expect_lt(match("missing_data", reasons), match("not_applicable", reasons))
+  }
+  # Behavioural check: missing wins over not applicable
   pri <- get_priority_missing(haven::tagged_na("a"), haven::tagged_na("b"))
-  expect_true(haven::is_tagged_na(pri, "a"))
+  expect_true(haven::is_tagged_na(pri, "b"))
 })

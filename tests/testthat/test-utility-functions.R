@@ -10,22 +10,15 @@ test_that("if_else2 returns FALSE when the condition evaluates to NA", {
   expect_equal(if_else2(1 < NA, TRUE, FALSE), FALSE)
 })
 
-test_that("default_missing_config returns non-empty codes from YAML", {
-  config <- default_missing_config()
-  expect_true(length(config$na_a_codes) > 0)
-  expect_true(length(config$na_b_codes) > 0)
-  expect_true(996 %in% config$na_a_codes)
-  expect_true(999 %in% config$na_b_codes)
-  expect_equal(config$na_a_priority, 1)
-  expect_equal(config$na_b_priority, 2)
+test_that("a name that is not in the worksheet warns, and gets the codes from YAML", {
+  expect_warning(rules <- missing_rules("not_in_the_worksheet"), "has no rules")
+  expect_equal(rules$tags[match(c(996, 999), rules$codes)], c("a", "b"))
+  expect_equal(rules$tags[match(c(6, 9), rules$codes)], c("a", "b"))
 })
 
-test_that("default_missing_config pattern_only returns just codes", {
-  pattern <- default_missing_config(pattern_only = TRUE)
-  expect_true(!is.null(pattern$na_a_codes))
-  expect_true(!is.null(pattern$na_b_codes))
-  expect_null(pattern$na_a_priority)
-  expect_null(pattern$na_b_priority)
+test_that("the warning for an unknown name is given once in a session", {
+  expect_warning(missing_rules("another_unknown_name"), "has no rules")
+  expect_no_warning(missing_rules("another_unknown_name"))
 })
 
 test_that("any_missing works without HWTGBMI_der fallback", {
@@ -37,14 +30,14 @@ test_that("any_missing works without HWTGBMI_der fallback", {
 
 test_that("get_priority_missing works without HWTGBMI_der fallback", {
   # Two vectors: one with NA(a), one with NA(b)
-  # NA(a) has higher priority (priority=1), so it should win
+  # A required question without an answer wins over a skipped one
   result <- suppressWarnings(
     get_priority_missing(
       c(haven::tagged_na("a")),
       c(haven::tagged_na("b"))
     )
   )
-  expect_true(haven::is_tagged_na(result[1], "a"))
+  expect_true(haven::is_tagged_na(result[1], "b"))
 })
 
 test_that("clean_variables accepts labelled numeric vectors", {

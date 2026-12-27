@@ -32,7 +32,7 @@
 #'
 #' Missing-data handling follows the v3 3-step architecture: input codes
 #' (6, 7, 8, 9) are converted using variable_details.csv metadata, with
-#' priority not applicable > not stated when inputs mix missing types.
+#' priority not stated > not applicable when inputs mix missing types.
 #' Out-of-range inputs receive the worksheet's else rule
 #' (\code{haven::tagged_na("b")}).
 #'
@@ -126,7 +126,7 @@ assess_adl <- function(ADL_01, ADL_02, ADL_03, ADL_04, ADL_05,
 #' @details
 #' Provides a graduated disability measure: 0 (independent) to
 #' 5 (needs help with all tasks). Missing data in any item invalidates the
-#' score, with priority not applicable > not stated. See
+#' score, with priority not stated > not applicable. See
 #' \code{\link{assess_adl}} for the task list and cross-cycle notes.
 #'
 #' @inheritParams assess_adl

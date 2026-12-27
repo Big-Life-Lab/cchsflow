@@ -27,7 +27,7 @@ levels using CCHS cutpoints: inactive, moderately active, and active.
 The cutpoints follow the standard CCHS physical activity
 classification: < 1.5 kcal/kg/day = inactive, 1.5 to < 3.0 =
 moderately active, >= 3.0 = active. Missing-data handling follows
-the v3 3-step architecture with priority not applicable > not stated.
+the v3 3-step architecture with priority not stated > not applicable.
 }
 \examples{
 # Scalar

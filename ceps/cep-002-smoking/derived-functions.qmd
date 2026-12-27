@@ -71,7 +71,6 @@ Shared infrastructure used by the 3-step architecture:
 | `any_missing()` | 2 | Detects missing values across multiple inputs |
 | `get_priority_missing()` | 2 | Returns highest-priority missing code from inputs |
 | `assign_missing()` | 2 | Creates appropriate NA for the output format |
-| `get_missing_pattern()` | 1, 3 | Retrieves cached missing-code patterns for a variable |
 
 Worksheet-metadata helpers used indirectly:
 

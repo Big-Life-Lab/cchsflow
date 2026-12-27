@@ -84,8 +84,7 @@ calculate_my_grouped_var <- function(input_var,
     cleaned$input_var %in% c(1, 2) ~ 1L,
     cleaned$input_var %in% c(3, 4) ~ 2L,
     cleaned$input_var %in% c(5, 6) ~ 3L,
-    .default = assign_missing("not_applicable", "my_grouped_var",
-                              output_format)
+    .default = assign_missing("not_applicable", "my_grouped_var")
   )
 
   # Step 3: Clean outputs — user's requested format

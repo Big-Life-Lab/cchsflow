@@ -45,7 +45,7 @@ limitations; not-applicable responses are preserved as
 
 Missing-data handling follows the v3 3-step architecture: input codes
 (6, 7, 8, 9) are converted using variable_details.csv metadata, with
-priority not applicable > not stated when inputs mix missing types.
+priority not stated > not applicable when inputs mix missing types.
 Out-of-range inputs receive the worksheet's else rule
 (\code{haven::tagged_na("b")}).
 }

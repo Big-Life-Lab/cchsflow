@@ -1,517 +1,129 @@
 # ==============================================================================
-# Level 5: Missing Data Functions (Universal, Level 1-4 Integrated)
+# Missing data
 # ==============================================================================
 #
-# Universal missing data detection and priority processing functions that work 
-# with any survey by integrating with Level 1-4 infrastructure and configurable
-# priority rules via YAML configuration.
+# Statistics Canada gives a missing answer one of four codes. They are always the
+# four highest values of the field, so the last digit gives the reason:
 #
-# DEPENDENCY LEVEL: 5 (Missing Data Processing - depends on Levels 1-4)
-# DEPENDS ON: Level 1 (file-sourcing.R), Level 2A (database-config-loader.R), 
-#             Level 2B (worksheet-metadata-loaders.R), Level 3 (worksheet-getters.R),
-#             Level 4 (missing-pattern-cache.R)
-# 
-# FUNCTIONS IN THIS FILE:
-# - Core API: any_missing(), get_priority_missing() (universal, vectorized)
-# - Configuration: get_missing_config(), load_priority_rules()
-# - Helpers: extract_variable_name(), detect_missing_vectorized(), apply_priority_hierarchy()
+#   reason       codes                      tag here
+#   valid skip   6, 96, 996, 9.996, 999.96  a (not applicable)
+#   don't know   7, 97, 997, 9.997, 999.97  b (missing)
+#   refusal      8, 98, 998, 9.998, 999.98  b
+#   not stated   9, 99, 999, 9.999, 999.99  b
 #
-# USED BY LEVEL 6 FUNCTIONS:
-# - clean_variables() (uses any_missing and get_priority_missing)
-# - Derived variable functions in R/ (BMI, smoking, etc.)
+# Source: CCHS 2015-2016 user guide, section 7.2. variable_details.csv says which
+# codes each variable uses in each survey.
 #
-# DEVELOPMENT STATUS: Level 5 missing data functions (Level 1-4 integrated)
-# LOCATION: development/flexible-missing-data-mvp/R/missing-data-functions.R
-# VERSION: v5.0.0, created 2025-08-03
+# Derived functions work in three steps:
+#   1. clean_variables() turns the codes into tagged NAs.
+#   2. The calculation uses tagged NAs only.
+#   3. clean_variables() checks the result. It returns tagged NAs, or Statistics
+#      Canada's codes if the user asks for output_format = "original".
 #
-# REPLACES: universal-missing-helpers.R (now archived)
-
-# In package context, all R/ files are loaded automatically.
-# Dependencies (dplyr, haven, yaml) come via DESCRIPTION Depends.
+# When inputs are missing for different reasons, step 2 follows the order in
+# Statistics Canada's derived variable documents:
+#   1. People the question is not about, such as non-drinkers, are not applicable.
+#   2. If a required question has no answer, the result is not stated.
+#   3. If the required questions were only skipped, the result is not applicable.
+# A function writes 1 as its own condition, before it checks for missing values.
+# get_priority_missing() does 2 and 3.
 
 # ==============================================================================
-# CORE API FUNCTIONS (Universal, Level 1-4 Integrated)
+# PUBLIC FUNCTIONS
 # ==============================================================================
 
-#' Universal Missing Data Detection (Level 1-4 Integrated)
+#' Find missing values
 #'
-#' Detects missing data across any survey type using Level 4's pattern extraction
-#' and configurable priority rules. Works element-wise with dplyr::case_when().
+#' Says which elements are missing in at least one of the variables. Use it after
+#' \code{\link{clean_variables}}, in \code{dplyr::case_when()}.
 #'
-#' @param ... Variables to check for missing data
-#' @param auto_detect Logical. Auto-detect patterns from metadata (default TRUE)
-#' @param output_format Character. Output format control ("tagged_na", "original")
-#' @return Logical vector indicating missing data presence
+#' @param ... Variables to check. Any NA counts as missing, tagged or not.
+#' @param auto_detect If TRUE (default), the numbers 996 to 999, 999.6 to 999.9, and
+#'   999.96 to 999.99 also count as missing, so that the function works on uncleaned
+#'   data. Use FALSE for a cleaned quantity that can really reach 996, such as
+#'   minutes in a week.
+#' @param output_format No longer used. It is accepted so that older code still runs.
+#' @return Logical vector, as long as the longest variable.
 #'
 #' @examples
-#' # Universal usage (works with any survey)
-#' \dontrun{
-#' result <- dplyr::case_when(
-#'   any_missing(var1, var2) ~ get_priority_missing(var1, var2),
-#'   # ... domain logic
-#' )
-#' }
+#' any_missing(c(1, 2, haven::tagged_na("a")), c(1, 999, 3))
 #'
 #' @export
 any_missing <- function(..., auto_detect = TRUE, output_format = "tagged_na") {
-  
   vars <- list(...)
   if (length(vars) == 0) return(logical(0))
-  
-  if (auto_detect) {
-    # Use Level 4 integration for pattern detection
-    var_name <- extract_variable_name(vars)
-    if (is.null(var_name)) {
-      config <- default_missing_config()
-    } else {
-      config <- get_missing_config(var_name)
-    }
-  } else {
-    config <- default_missing_config()
-  }
 
-  # Apply vectorized detection
-  detect_missing_vectorized(vars, config)
+  missing <- logical(max(lengths(vars)))
+  for (x in vars) {
+    i <- seq_along(x)
+    if (auto_detect) x <- tag_high_codes(x)
+    missing[i] <- missing[i] | is.na(x)
+  }
+  missing
 }
 
-#' Universal Priority Missing Value Processing (Level 1-4 Integrated)
+#' Choose one reason when several values are missing
 #'
-#' Returns missing values with highest priority based on configurable hierarchy
-#' defined in YAML configuration. Works element-wise with dplyr::case_when().
+#' Returns the missing value to use for each element. Not stated comes before not
+#' applicable, as in Statistics Canada's derived variables: a required question
+#' without an answer decides the result, even if another question was skipped. A blank
+#' is used only if no variable gives a reason.
 #'
-#' @param ... Variables to process for missing data priority
-#' @param auto_detect Logical. Auto-detect patterns from metadata (default TRUE)
-#' @param output_format Character. Output format control ("tagged_na", "original")
-#' @return Vector with highest priority missing values
+#' People the question is not about are not applicable, whatever else is missing. The
+#' derived function must check for them first, with a condition of its own.
+#'
+#' @param ... Variables to combine.
+#' @param auto_detect Use FALSE for a cleaned quantity that can really reach 996. See
+#'   \code{\link{any_missing}}.
+#' @param output_format "tagged_na" (default), or "original" for the codes 996 and
+#'   999. Inside a derived function, use tagged NAs and let
+#'   \code{\link{clean_variables}} write the codes at the end.
+#' @return Numeric vector, as long as the first variable. An element with no
+#'   missing value is NA.
 #'
 #' @examples
-#' # CCHS priority: "Not Applicable" (NA::a) > "Not Stated" (NA::b)
+#' # Not stated comes before not applicable
 #' get_priority_missing(haven::tagged_na("a"), haven::tagged_na("b"))
-#'
-#' \dontrun{
-#' # Universal usage in derived variables
-#' get_priority_missing(height, weight, output_format = "original")
-#' }
 #'
 #' @export
 get_priority_missing <- function(..., auto_detect = TRUE, output_format = "tagged_na") {
-  
   vars <- list(...)
   if (length(vars) == 0) return(logical(0))
-  
-  if (auto_detect) {
-    # Use Level 4 integration for pattern detection
-    var_name <- extract_variable_name(vars)
-    if (is.null(var_name)) {
-      config <- default_missing_config()
-    } else {
-      config <- get_missing_config(var_name)
-    }
-  } else {
-    config <- default_missing_config()
-  }
 
-  # Apply priority hierarchy
-  apply_priority_hierarchy(vars, config, output_format)
-}
-
-# ==============================================================================
-# CONFIGURATION FUNCTIONS (Level 1-4 Integrated)
-# ==============================================================================
-
-#' Get Missing Configuration (Level 4 Integrated)
-#'
-#' Combines Level 4 pattern data with priority rules to create processing
-#' configuration for vectorized operations.
-#'
-#' @param variable_name Character. Variable to get config for
-#' @param database Character. Optional database specification
-#' @return List with codes and priority rules
-#' @noRd
-get_missing_config <- function(variable_name, database = NULL) {
-  
-  # Step 1: Get raw pattern data from Level 4 (uses variable_details.csv)
-  pattern_data <- tryCatch({
-    get_missing_pattern(variable_name, database)
-  }, error = function(e) {
-    warning("Could not get pattern for '", variable_name, "', using default CCHS fallback")
-    default_missing_config(pattern_only = TRUE)
-  })
-  
-  # Step 2: Load priority rules from YAML configuration
-  priority_rules <- load_priority_rules()
-  
-  # Step 3: Combine into processing config
-  config <- list(
-    na_a_codes = pattern_data$na_a_codes,
-    na_b_codes = pattern_data$na_b_codes,
-    na_a_priority = priority_rules$na_a,
-    na_b_priority = priority_rules$na_b
-  )
-  
-  return(config)
-}
-
-# Package-level cache for priority rules
-.priority_rules_cache <- new.env(parent = emptyenv())
-
-#' Load Missing Data Priority Rules
-#'
-#' Loads priority configuration from YAML with CCHS-specific and fallback options.
-#' Results are cached for performance in a package-level environment.
-#'
-#' @return List with priority rules (na_a, na_b)
-#' @noRd
-load_priority_rules <- function() {
-  
-  # Check cache first
-  if (exists("rules", envir = .priority_rules_cache)) {
-    return(get("rules", envir = .priority_rules_cache))
-  }
-  
-  # Try CCHS-specific rules first
-  cchs_path <- system.file("metadata", "schemas", "cchs", "missing_priority_rules.yaml", package = "cchsflow")
-  core_path <- system.file("metadata", "schemas", "core", "missing_priority_rules.yaml", package = "cchsflow")
-  # Fall back to inst/ paths for dev context
-  if (!nzchar(cchs_path)) cchs_path <- file.path("inst", "metadata", "schemas", "cchs", "missing_priority_rules.yaml")
-  if (!nzchar(core_path)) core_path <- file.path("inst", "metadata", "schemas", "core", "missing_priority_rules.yaml")
-  
-  rules <- NULL
-  
-  # Try CCHS-specific configuration
-  if (file.exists(cchs_path)) {
-    tryCatch({
-      rules <- yaml::read_yaml(cchs_path)$priority_rules
-    }, error = function(e) {
-      warning("Could not load CCHS priority rules: ", e$message)
-    })
-  }
-  
-  # Try core fallback configuration
-  if (is.null(rules) && file.exists(core_path)) {
-    tryCatch({
-      rules <- yaml::read_yaml(core_path)$priority_rules
-    }, error = function(e) {
-      warning("Could not load core priority rules: ", e$message)
-    })
-  }
-
-  # Read the declared priority hierarchy from the CCHS missing-data schema:
-  # every pattern family declares not_applicable wins over missing_data
-  # (inst/metadata/schemas/cchs/cchs_missing_data.yaml)
-  if (is.null(rules)) {
-    tryCatch({
-      schema <- load_cchs_missing_data()
-      fams <- schema$pattern_definitions$patterns
-      if (length(fams) > 0 &&
-          !is.null(fams[[1]]$priority_hierarchy$not_applicable)) {
-        rules <- list(na_a = 1, na_b = 2)
-      }
-    }, error = function(e) NULL)
-  }
-
-  # Built-in fallback (general data handling: "Not Applicable" > "Not Stated")
-  if (is.null(rules)) {
-    rules <- list(na_a = 1, na_b = 2)  # na_a higher priority as general fallback
-    warning("Priority rules YAML files not found, using built-in general fallback")
-  }
-  
-  # Cache for performance in package-level environment
-  assign("rules", rules, envir = .priority_rules_cache)
-  
-  return(rules)
-}
-
-#' Default Missing Configuration from YAML Schema
-#'
-#' Builds a fallback missing-data config from the triple_digit_missing pattern
-#' in cchs_missing_data.yaml. This is database-agnostic (no worksheet lookup)
-#' and safe as a default because triple-digit codes (996, 999, etc.) never
-#' collide with valid response values.
-#'
-#' @param pattern_only If TRUE, return only the pattern data (na_a_codes,
-#'   na_b_codes) for use inside get_missing_config()'s error handler.
-#'   If FALSE (default), return the full config with priority rules.
-#' @return List with missing code config
-#' @noRd
-default_missing_config <- function(pattern_only = FALSE) {
-  # Try to read from YAML schema
-  pattern <- tryCatch({
-    schema <- load_cchs_missing_data()
-    triple <- schema$pattern_definitions$patterns$triple_digit_missing$priority_hierarchy
-    list(
-      na_a_codes = c(triple$not_applicable$original_codes,
-                     triple$not_applicable$decimal_codes),
-      na_b_codes = c(triple$missing_data$original_codes,
-                     triple$missing_data$decimal_codes)
-    )
-  }, error = function(e) {
-    # Hardcoded fallback if YAML can't be loaded
-    list(
-      na_a_codes = c(996, 999.6),
-      na_b_codes = c(997, 998, 999, 999.7, 999.8, 999.9)
-    )
-  })
-
-  if (pattern_only) {
-    return(pattern)
-  }
-
-  priority_rules <- load_priority_rules()
-
-  list(
-    na_a_codes = pattern$na_a_codes,
-    na_b_codes = pattern$na_b_codes,
-    na_a_priority = priority_rules$na_a,
-    na_b_priority = priority_rules$na_b
-  )
-}
-
-# ==============================================================================
-# HELPER FUNCTIONS
-# ==============================================================================
-
-#' Extract Variable Name from Function Arguments
-#'
-#' Attempts to extract variable name from ... arguments for metadata lookup.
-#' Uses fallback strategy for derived variables and complex expressions.
-#'
-#' @param vars List of variables from ... arguments
-#' @return Character variable name for metadata lookup
-#' @noRd
-extract_variable_name <- function(vars) {
-  
-  # Try to get variable name from call stack
-  tryCatch({
-    call_info <- sys.call(-1)
-    if (!is.null(call_info) && length(call_info) > 1) {
-      # Extract first argument name
-      var_name <- as.character(call_info[[2]])
-      if (nchar(var_name) > 0 && 
-          !var_name %in% c("auto_detect", "output_format", "...", "vars")) {
-        return(var_name)
-      }
-    }
-  }, error = function(e) {
-    # Silent failure - continue to fallback
-  })
-  
-  # No variable name could be extracted from the call stack
-  return(NULL)
-}
-
-#' Vectorized Missing Data Detection
-#'
-#' Applies missing data detection using configuration from Level 4 integration.
-#' Works element-wise for use with dplyr::case_when().
-#'
-#' @param vars List of variables to check
-#' @param config Configuration from get_missing_config()
-#' @return Logical vector indicating missing data presence
-#' @noRd
-detect_missing_vectorized <- function(vars, config) {
-  
-  if (length(vars) == 0) return(logical(0))
-  
-  # Find the maximum length of the input vectors
-  n <- max(sapply(vars, length))
-  if (n == 0) return(logical(0))
-  
-  result <- logical(n)
-  
-  # Get all missing codes from config
-  all_missing_codes <- c(config$na_a_codes, config$na_b_codes)
-  
-  # Element-wise detection across all variables
-  for (i in 1:n) {
-    element_missing <- FALSE
-    
-    for (var in vars) {
-      # Ensure the vector has this element
-      if (i <= length(var)) {
-        val <- var[[i]] # Use [[i]] for safer extraction
-        
-        # 1. Check for tagged NA values first
-        if (haven::is_tagged_na(val)) {
-          element_missing <- TRUE
-          break
-        }
-        
-        # 2. Check for standard NA values
-        if (is.na(val)) {
-          element_missing <- TRUE
-          break
-        }
-        
-        # 3. Check for specific numeric missing codes
-        if (is.numeric(val) && val %in% all_missing_codes) {
-          element_missing <- TRUE
-          break
-        }
-      }
-    }
-    
-    result[i] <- element_missing
-  }
-  
-  return(result)
-}
-
-#' Apply Priority Hierarchy
-#'
-#' Applies configurable priority hierarchy to return highest priority missing values.
-#' Uses Level 4 pattern data with YAML priority configuration.
-#'
-#' @param vars List of variables to process
-#' @param config Configuration from get_missing_config()
-#' @param output_format Output format ("tagged_na" or "original")
-#' @return Vector with highest priority missing values
-#' @noRd
-apply_priority_hierarchy <- function(vars, config, output_format = "tagged_na") {
-  
-  if (length(vars) == 0) return(logical(0))
-  
   n <- length(vars[[1]])
-  result <- rep(NA, n)
-  
-  # Element-wise priority processing
-  for (i in 1:n) {
-    highest_priority <- Inf
-    highest_value <- NA
-    
-    for (var in vars) {
-      if (i <= length(var)) {
-        val <- var[i]
-        priority <- get_value_priority(val, config)
-        
-        if (!is.na(priority) && priority < highest_priority) {
-          highest_priority <- priority
-          highest_value <- val
-        }
-      }
-    }
-    
-    result[i] <- highest_value
+  result <- rep(NA_real_, n)
+  for (x in vars) {
+    i <- seq_len(min(n, length(x)))
+    x <- if (auto_detect) tag_high_codes(x[i]) else x[i]
+    # Not stated replaces any other reason, and any reason replaces a blank
+    no_reason <- is.na(haven::na_tag(result[i]))
+    use <- haven::is_tagged_na(x, "b") | (is.na(x) & no_reason)
+    result[i][use] <- x[use]
   }
-  
-  # Convert to requested output format
-  if (output_format == "original") {
-    result <- convert_to_original_format(result, config)
-  }
-  
-  return(result)
+
+  if (output_format == "original") write_codes(result, 996, 999) else result
 }
 
-#' Get Value Priority
+#' Give one missing value
 #'
-#' Determines priority of a value based on configuration rules.
+#' Use it in a derived function where the logic decides that a result is missing.
 #'
-#' @param val Value to check
-#' @param config Configuration with priority rules
-#' @return Numeric priority (lower = higher priority) or NA if not missing
-#' @noRd
-get_value_priority <- function(val, config) {
-  
-  # Handle regular NA
-  if (is.na(val) && !haven::is_tagged_na(val)) {
-    return(config$na_b_priority)  # Treat regular NA as "Not Stated"
-  }
-  
-  # Handle tagged NA
-  if (haven::is_tagged_na(val)) {
-    if (haven::is_tagged_na(val, "a")) {
-      return(config$na_a_priority)
-    } else if (haven::is_tagged_na(val, "b")) {
-      return(config$na_b_priority)
-    } else {
-      return(config$na_b_priority)  # Other tags default to "Not Stated"
-    }
-  }
-  
-  # Handle specific missing codes
-  if (!is.na(val)) {
-    if (val %in% config$na_a_codes) {
-      return(config$na_a_priority)
-    } else if (val %in% config$na_b_codes) {
-      return(config$na_b_priority)
-    }
-  }
-  
-  # Not a missing value
-  return(NA)
-}
-
-#' Convert to Original Format
-#'
-#' Converts tagged NA values back to original numeric codes when requested.
-#'
-#' @param values Vector of values to convert
-#' @param config Configuration with code mappings
-#' @return Vector in original format
-#' @noRd
-convert_to_original_format <- function(values, config) {
-  
-  result <- values
-  
-  for (i in seq_along(values)) {
-    val <- values[i]
-    
-    if (haven::is_tagged_na(val, "a") && length(config$na_a_codes) > 0) {
-      result[i] <- config$na_a_codes[1]  # Use first code as representative
-    } else if (haven::is_tagged_na(val, "b") && length(config$na_b_codes) > 0) {
-      result[i] <- config$na_b_codes[1]  # Use first code as representative
-    }
-  }
-  
-  return(result)
-}
-
-# ==============================================================================
-# OUTPUT FORMAT HELPERS
-# ==============================================================================
-
-#' Assign Missing Value for Variable and Output Format
-#'
-#' Returns the appropriate missing value using variable-specific missing patterns.
-#' Uses Level 4 pattern detection to get the correct codes for the variable.
-#'
-#' @param missing_type Character. Type of missing value ("not_applicable" or "not_stated")
-#' @param variable_name Character. Name of variable to get missing pattern for
-#' @param output_format Character. Output format ("tagged_na" or "original")
-#' @return Single missing value in requested format using variable's pattern
-#' 
-#' @details
-#' **Missing Value Types**:
-#' - **"not_applicable"**: Question doesn't apply to this respondent (NA::a codes)
-#' - **"not_stated"**: Respondent refusal, missing data, unknown (NA::b codes)
-#'
-#' **Architecture Integration**:
-#' - Uses `get_missing_config()` to get variable-specific missing codes
-#' - Supports different missing patterns (single-digit: 6,9; triple-digit: 996,999; etc.)
-#' - Falls back to BMI pattern if variable not found
-#'
-#' **Usage Pattern**:
-#' Use in `case_when()` `.default` clauses where domain logic determines
-#' the appropriate missing type for non-matching cases.
+#' @param missing_type "not_applicable" (the question does not apply to this person)
+#'   or "not_stated" (it applies, and there is no usable answer).
+#' @param variable_name Name of the variable in variable_details.csv.
+#' @param output_format "tagged_na" (default), or "original" for the variable's
+#'   Statistics Canada code.
+#' @return One missing value: NA(a) or NA(b), or the variable's code for "not
+#'   applicable" or "not stated". A variable without codes of its own uses 996 and
+#'   999. If every code could be a real value, the result is NA(a) or NA(b).
 #'
 #' @examples
-#' \dontrun{
-#' # Domain logic assigns appropriate missing type
-#' dplyr::case_when(
-#'   smoking_status == "former_daily" ~ age_started_smoking,
-#'   .default = assign_missing("not_applicable", "SMKG207_cont", output_format)
-#' )
-#' }
-#'
-#' # Different variables may have different missing patterns
-#' assign_missing("not_applicable", "SMKG207_cont", "tagged_na")
-#' assign_missing("not_applicable", "SMKG207_cont", "original")
-#' assign_missing("not_stated", "SMKG207_cont", "original")
+#' assign_missing("not_applicable", "DHHGAGE_cont")
+#' assign_missing("not_applicable", "DHHGAGE_cont", "original")
+#' assign_missing("not_stated", "DHHGAGE_cont", "original")
 #'
 #' @export
 assign_missing <- function(missing_type, variable_name, output_format = "tagged_na") {
-  
-  # Input validation
   if (!missing_type %in% c("not_applicable", "not_stated")) {
     stop("missing_type must be 'not_applicable' or 'not_stated'")
   }
@@ -521,37 +133,200 @@ assign_missing <- function(missing_type, variable_name, output_format = "tagged_
   if (is.null(variable_name) || variable_name == "") {
     stop("variable_name cannot be NULL or empty")
   }
-  
-  # For tagged_na format, return the semantic tagged NA
-  if (output_format == "tagged_na") {
-    if (missing_type == "not_applicable") {
-      return(haven::tagged_na("a"))  # NA::a
-    } else {  # "not_stated"
-      return(haven::tagged_na("b"))  # NA::b
-    }
-  }
-  
-  # For original format, try to get variable-specific missing codes
-  config <- tryCatch({
-    get_missing_config(variable_name)
-  }, error = function(e) {
-    NULL  # Will trigger fallback below
+
+  if (output_format == "original") return(missing_rules(variable_name)[[missing_type]])
+  haven::tagged_na(if (missing_type == "not_applicable") "a" else "b")
+}
+
+# ==============================================================================
+# THE CODES OF EACH VARIABLE
+# ==============================================================================
+
+# Codes that are too high to be the answer to most questions. They count as missing even
+# if the worksheet does not list them, unless the variable has real values that high.
+.high_codes <- data.frame(
+  code = c(996, 999.6, 999.96, 997:999, 999.7, 999.8, 999.9, 999.97, 999.98, 999.99),
+  tag = rep(c("a", "b"), c(3, 9))
+)
+
+# Rules already read in this session, by variable name
+.missing_rules <- new.env(parent = emptyenv())
+
+#' Missing codes and real values of one variable
+#'
+#' @param name Name of the variable in variable_details.csv.
+#' @return List with:
+#'   codes, tags: every missing code, and "a" or "b" for each.
+#'   not_applicable, not_stated: what to write for an answer without a code.
+#'   points, ranges: the real values. Both are NULL if they cannot be checked.
+#'   otherwise: the tag for a value that is neither a code nor real, or NULL.
+#' @noRd
+missing_rules <- function(name) {
+  if (is.null(.missing_rules[[name]])) .missing_rules[[name]] <- read_missing_rules(name)
+  .missing_rules[[name]]
+}
+
+#' Read the rules of one variable from variable_details.csv
+#'
+#' The same number can be a code in one survey and a real value in another. A
+#' category or a midpoint is always real. So are 6 to 9 if another survey copies them:
+#' SMK_09C, for example, holds numbers of years, except in 2001. From 96 up, a number
+#' is read the way that most surveys use it, and as a code in a tie.
+#'
+#' @noRd
+read_missing_rules <- function(name, sheet = load_worksheet_metadata("variable_details", use_rdata = FALSE)) {
+  rows <- sheet[sheet$variable == name, ]
+  if (nrow(rows) == 0) return(default_missing_rules(name))
+
+  # Rows for a function's result have no codes or ranges to read
+  is_result <- grepl("^Func::", rows$recEnd)
+  results <- rows[is_result, ]
+  rows <- rows[!is_result & !rows$recStart %in% c("N/A", "NA::a", "NA::b"), ]
+  surveys <- strsplit(rows$databaseStart, " *, *")
+  is_missing <- grepl("^NA::", rows$recEnd)
+  is_copy <- rows$recEnd == "copy"
+
+  # Real values: categories and midpoints, and ranges that are copied
+  points <- suppressWarnings(as.numeric(rows$recEnd))
+  points <- unique(points[!is.na(points)])
+  ranges <- lapply(rows$recStart[is_copy], copied_range)
+  highest <- max(0, points, vapply(ranges, function(range) range$max, 0))
+  is_category <- all(rows$typeEnd == "cat")
+
+  # One line for each code in each survey
+  listed <- lapply(which(is_missing & rows$recStart != "else"), function(i) {
+    expand.grid(code = codes_in(rows$recStart[i]), survey = surveys[[i]],
+                tag = sub("NA::", "", rows$recEnd[i]), stringsAsFactors = FALSE)
   })
-  
-  # Return appropriate original code based on missing type
-  if (missing_type == "not_applicable") {
-    # Use first NA::a code from variable's pattern, or fallback
-    if (!is.null(config) && !is.null(config$na_a_codes) && length(config$na_a_codes) > 0) {
-      return(as.integer(config$na_a_codes[1]))
-    } else {
-      return(996L)  # Standard CCHS fallback
-    }
-  } else {  # "not_stated"
-    # Use first NA::b code from variable's pattern, or fallback
-    if (!is.null(config) && !is.null(config$na_b_codes) && length(config$na_b_codes) > 0) {
-      return(as.integer(config$na_b_codes[1]))
-    } else {
-      return(999L)  # Standard CCHS fallback
-    }
+  none <- data.frame(code = numeric(), survey = character(), tag = character())
+  listed <- do.call(rbind, c(list(none), listed))
+
+  # Within one survey a code comes before a copied range, which is often too wide
+  is_real <- function(code) {
+    using <- unique(listed$survey[listed$code == code])
+    inside <- vapply(ranges, function(range) in_range(code, range), TRUE)
+    copying <- setdiff(unlist(surveys[is_copy][inside]), using)
+    code %in% points || (length(copying) > 0 && (code < 96 || length(copying) > length(using)))
   }
+
+  # 996 to 999 are codes as well, unless real values can be that high
+  codes <- listed[!duplicated(listed$code), c("code", "tag")]
+  high <- if (is_category || highest < 996) .high_codes
+  codes <- rbind(codes, high[!high$code %in% codes$code, ])
+  codes <- codes[!vapply(codes$code, is_real, TRUE), ]
+
+  # An answer without a code gets the codes that most surveys use, if they are safe
+  pairs <- vapply(split(listed, listed$survey), function(one) {
+    width <- sub(".$", "", max(one$code))
+    skip <- one$code[one$tag == "a"]
+    paste(if (length(skip)) max(skip) else paste0(width, 6), paste0(width, 9))
+  }, "")
+  pairs <- c(names(sort(table(pairs), decreasing = TRUE)), if (length(high)) "996 999")
+  safe <- Filter(function(pair) !is_real(pair[1]) && !is_real(pair[2]),
+                 lapply(strsplit(as.character(pairs), " "), as.numeric))
+  written <- if (length(safe)) safe[[1]] else haven::tagged_na("a", "b")
+
+  # Categories are the same in every survey, so they can always be checked. A continuous
+  # variable can have real values that are not listed here if it only holds the midpoints
+  # of groups. So can a calculation, such as energy_exp, unless it only passes on an input
+  # with the same range, as it does for the smoking ages.
+  inputs <- unlist(regmatches(results$variableStart, gregexpr("[A-Za-z0-9_]+", results$variableStart)))
+  passes_on <- any(sheet$variable %in% inputs & sheet$recEnd == "copy" &
+                     sheet$recStart %in% rows$recStart[is_copy])
+  can_check <- if (is_category) {
+    length(points) > 0
+  } else {
+    any(is_copy) && (nrow(results) == 0 || passes_on)
+  }
+  otherwise <- rows$recEnd[rows$recStart == "else" & is_missing]
+
+  list(codes = codes$code, tags = codes$tag, not_applicable = written[1], not_stated = written[2],
+       points = if (can_check) points, ranges = if (can_check) ranges,
+       otherwise = if (can_check && length(otherwise)) sub("NA::", "", otherwise[1]))
+}
+
+#' Rules for a name that is not in variable_details.csv
+#' @noRd
+default_missing_rules <- function(name) {
+  warning("Variable '", name, "' has no rules in variable_details.csv, so 6 to 9, 96 to 99, ",
+          "and 996 to 999 were all read as missing codes.", call. = FALSE)
+  pattern <- .default_cchs_pattern()
+  list(codes = c(pattern$na_a_codes, pattern$na_b_codes),
+       tags = rep(c("a", "b"), lengths(pattern[c("na_a_codes", "na_b_codes")])),
+       not_applicable = 996, not_stated = 999)
+}
+
+#' Default missing codes, from the CCHS missing-data schema
+#'
+#' @return List with na_a_codes and na_b_codes: the codes of every width in
+#'   inst/metadata/schemas/cchs/cchs_missing_data.yaml.
+#' @noRd
+.default_cchs_pattern <- function() {
+  widths <- load_cchs_missing_data()$pattern_definitions$patterns
+  codes <- function(reason) {
+    found <- lapply(widths, function(width) {
+      width$priority_hierarchy[[reason]][c("original_codes", "decimal_codes")]
+    })
+    sort(unique(as.numeric(unlist(found))))
+  }
+  list(na_a_codes = codes("not_applicable"), na_b_codes = codes("missing_data"))
+}
+
+#' List the codes in a worksheet cell
+#'
+#' @param cell A code, a range, or a list, such as "996", "[9.997,9.999]", or "[7,8,9]".
+#' @return Numeric vector, such as 9.997, 9.998, 9.999.
+#' @noRd
+codes_in <- function(cell) {
+  ends <- strsplit(gsub("[][ ]", "", cell), ",")[[1]]
+  decimals <- max(nchar(sub("^[^.]*[.]?", "", ends)))
+  ends <- as.numeric(ends)
+  round(seq(ends[1], ends[length(ends)], by = 10^-decimals), decimals)
+}
+
+#' Range of the values that a "copy" rule copies
+#' @param cell A range, a number, or "else", which copies every number without a rule.
+#' @noRd
+copied_range <- function(cell) {
+  if (cell == "else") return(parse_range_notation("[-inf,inf]"))
+  if (!grepl(",", cell)) cell <- paste0("[", cell, ",", cell, "]")
+  parse_range_notation(cell, expand_integers = FALSE)
+}
+
+#' Is each number inside a range from parse_range_notation()?
+#' @noRd
+in_range <- function(x, range) {
+  above <- if (range$min_inclusive) x >= range$min else x > range$min
+  below <- if (range$max_inclusive) x <= range$max else x < range$max
+  above & below
+}
+
+# ==============================================================================
+# CODES AND TAGS
+# ==============================================================================
+
+#' Replace the elements that have a tag with that tagged NA
+#' @noRd
+set_tags <- function(x, tag) {
+  # Only a double can hold a tag, and a labelled integer is not converted by itself
+  if (is.integer(x)) storage.mode(x) <- "double"
+  for (one in unique(tag[!is.na(tag)])) x[tag %in% one] <- haven::tagged_na(one)
+  x
+}
+
+#' Turn the high codes into tagged NAs, whatever the variable
+#' @noRd
+tag_high_codes <- function(x) {
+  if (!is.numeric(x)) return(x)
+  set_tags(x, .high_codes$tag[match(x, .high_codes$code)])
+}
+
+#' Turn tagged NAs into codes
+#' @noRd
+write_codes <- function(x, not_applicable, not_stated) {
+  is_a <- haven::is_tagged_na(x, "a")
+  is_b <- haven::is_tagged_na(x, "b")
+  x[is_a] <- not_applicable
+  x[is_b] <- not_stated
+  as.numeric(x)
 }
